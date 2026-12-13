@@ -1,0 +1,3 @@
+#!/bin/bash
+set -euo pipefail
+exec s6-setuidgid postgres postgres -D /var/lib/forteria/postgresql -k /var/lib/forteria/run/postgresql

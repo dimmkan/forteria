@@ -1,0 +1,6 @@
+#!/bin/bash
+set -euo pipefail
+set -a
+source /etc/forteria/forteria.env
+set +a
+exec s6-setuidgid git /usr/local/bin/forteria-server

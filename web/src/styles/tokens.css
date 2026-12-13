@@ -1,0 +1,110 @@
+/*
+ * Values adapted from @gitlab/ui 140.0.2 tokens.css.
+ * Copyright (c) GitLab Inc. MIT License; see docs/UPSTREAM.md.
+ */
+:root {
+  color-scheme: light;
+  --gl-color-alpha-dark-16: rgba(5, 5, 6, 0.16);
+  --gl-color-blue-50: #e8f2fd;
+  --gl-color-blue-200: #9dc8f2;
+  --gl-color-blue-500: #1f73ca;
+  --gl-color-blue-700: #27599f;
+  --gl-color-green-50: #e6f5ea;
+  --gl-color-green-200: #84d4b6;
+  --gl-color-green-700: #0b645a;
+  --gl-color-neutral-0: #fff;
+  --gl-color-neutral-10: #f7f7f5;
+  --gl-color-neutral-50: #ecebea;
+  --gl-color-neutral-100: #dcdbd9;
+  --gl-color-neutral-200: #c1bfbe;
+  --gl-color-neutral-400: #8a8888;
+  --gl-color-neutral-500: #747273;
+  --gl-color-neutral-600: #646163;
+  --gl-color-neutral-700: #4d4b4e;
+  --gl-color-neutral-800: #3a383d;
+  --gl-color-neutral-950: #18171d;
+  --gl-color-neutral-1000: #050408;
+  --gl-color-orange-50: #fdf0d5;
+  --gl-color-orange-200: #f7b951;
+  --gl-color-orange-700: #9e3811;
+  --gl-color-red-50: #feeef0;
+  --gl-color-red-500: #de1d4b;
+  --gl-color-red-600: #c52042;
+  --gl-color-red-700: #ac203a;
+  --gl-color-red-900: #641925;
+  --gl-font-family-regular:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Ubuntu,
+    Cantarell, "Helvetica Neue", sans-serif;
+  --gl-font-family-monospace:
+    "JetBrains Mono", Menlo, "DejaVu Sans Mono", Consolas, monospace;
+  --gl-font-size-100: 0.75rem;
+  --gl-font-size-300: 0.875rem;
+  --gl-font-size-400: 1rem;
+  --gl-font-size-500: clamp(1.125rem, 0.9028rem + 0.463vw, 1.25rem);
+  --gl-font-weight-normal: 400;
+  --gl-font-weight-bold: 600;
+  --gl-line-height-20: 1.25rem;
+  --gl-line-height-heading: 1.25;
+  --gl-spacing-scale-1: 0.125rem;
+  --gl-spacing-scale-2: 0.25rem;
+  --gl-spacing-scale-3: 0.5rem;
+  --gl-spacing-scale-4: 0.75rem;
+  --gl-spacing-scale-5: 1rem;
+  --gl-spacing-scale-6: 1.5rem;
+  --gl-spacing-scale-7: 2rem;
+  --gl-spacing-scale-8: 2.5rem;
+  --gl-border-color-default: var(--gl-color-neutral-100);
+  --gl-border-radius-md: 0.25rem;
+  --gl-border-radius-lg: 0.5rem;
+  --gl-shadow-color-default: var(--gl-color-alpha-dark-16);
+  --gl-shadow-sm:
+    0 0 2px 0 var(--gl-shadow-color-default),
+    0 1px 4px 0 var(--gl-shadow-color-default);
+  --gl-focus-ring-inner-color: var(--gl-color-neutral-0);
+  --gl-focus-ring-outer-color: var(--gl-color-blue-500);
+  --gl-background-color-default: var(--gl-color-neutral-0);
+  --gl-background-color-subtle: var(--gl-color-neutral-10);
+  --gl-text-color-default: var(--gl-color-neutral-800);
+  --gl-text-color-subtle: var(--gl-color-neutral-600);
+  --gl-text-color-heading: var(--gl-color-neutral-950);
+  --gl-text-color-link: var(--gl-color-blue-700);
+  --gl-text-color-disabled: var(--gl-color-neutral-400);
+  --gl-control-background-color-default: var(--gl-color-neutral-0);
+  --gl-control-background-color-disabled: var(--gl-color-neutral-10);
+  --gl-control-border-color-default: var(--gl-color-neutral-400);
+  --gl-control-border-color-hover: var(--gl-color-neutral-600);
+  --gl-control-border-color-focus: var(--gl-color-neutral-900);
+  --gl-control-border-color-error: var(--gl-color-red-500);
+  --gl-control-border-radius: var(--gl-border-radius-lg);
+  --gl-button-default-foreground: var(--gl-color-neutral-800);
+  --gl-button-default-background: var(--gl-color-neutral-0);
+  --gl-button-default-background-hover: var(--gl-color-neutral-50);
+  --gl-button-default-background-active: var(--gl-color-neutral-100);
+  --gl-button-default-border: var(--gl-color-neutral-200);
+  --gl-button-default-border-hover: var(--gl-color-neutral-400);
+  --gl-button-default-border-active: var(--gl-color-neutral-600);
+  --gl-button-confirm-foreground: var(--gl-color-neutral-0);
+  --gl-button-confirm-background: var(--gl-color-neutral-800);
+  --gl-button-confirm-background-hover: var(--gl-color-neutral-950);
+  --gl-button-confirm-background-active: var(--gl-color-neutral-1000);
+  --gl-button-danger-foreground: var(--gl-color-neutral-0);
+  --gl-button-danger-background: var(--gl-color-red-600);
+  --gl-button-danger-background-hover: var(--gl-color-red-700);
+  --gl-button-danger-background-active: var(--gl-color-red-900);
+  --gl-button-disabled-foreground: var(--gl-color-neutral-500);
+  --gl-button-disabled-background: var(--gl-color-neutral-10);
+  --gl-button-disabled-border: var(--gl-color-neutral-100);
+  --gl-button-border-radius: var(--gl-border-radius-lg);
+  --gl-feedback-info-background: var(--gl-color-blue-50);
+  --gl-feedback-info-border: var(--gl-color-blue-200);
+  --gl-feedback-success-background: var(--gl-color-green-50);
+  --gl-feedback-success-border: var(--gl-color-green-200);
+  --gl-feedback-warning-background: var(--gl-color-orange-50);
+  --gl-feedback-warning-border: var(--gl-color-orange-200);
+  --gl-feedback-danger-background: var(--gl-color-red-50);
+  --gl-feedback-danger-border: var(--gl-color-red-500);
+  --gl-skeleton-loader-background: var(--gl-color-neutral-100);
+  --gl-skeleton-loader-shimmer: var(--gl-color-neutral-50);
+  --forteria-brand: #27599f;
+  --forteria-brand-strong: #1f3166;
+}

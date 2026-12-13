@@ -1,0 +1,18 @@
+socket_path = "/tmp/forteria-development/run/gitaly.socket"
+runtime_dir = "/tmp/forteria-development/run/gitaly"
+bin_dir = "/usr/local/bin"
+
+[[storage]]
+name = "default"
+path = "/tmp/forteria-development/repositories"
+
+[auth]
+token_file = "/tmp/forteria-development/secrets/gitaly_token"
+
+[logging]
+format = "json"
+level = "info"
+
+[gitlab]
+url = "http://127.0.0.1:8080"
+secret_file = "/tmp/forteria-development/secrets/shell_token"

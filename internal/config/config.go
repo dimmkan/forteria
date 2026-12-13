@@ -1,0 +1,96 @@
+package config
+
+import (
+	"fmt"
+	"net"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+const (
+	defaultHTTPAddress = "127.0.0.1:8080"
+	defaultTimeout     = 2 * time.Second
+	defaultShutdown    = 15 * time.Second
+)
+
+type Config struct {
+	HTTPAddress         string
+	DatabaseURL         string
+	GitalySocket        string
+	GitalyTokenFile     string
+	WorkhorseHealthSock string
+	DependencyTimeout   time.Duration
+	ShutdownTimeout     time.Duration
+}
+
+func Load() (Config, error) {
+	cfg := Config{
+		HTTPAddress:         value("FORTERIA_HTTP_ADDR", defaultHTTPAddress),
+		DatabaseURL:         os.Getenv("FORTERIA_DATABASE_URL"),
+		GitalySocket:        os.Getenv("FORTERIA_GITALY_SOCKET"),
+		GitalyTokenFile:     os.Getenv("FORTERIA_GITALY_TOKEN_FILE"),
+		WorkhorseHealthSock: os.Getenv("FORTERIA_WORKHORSE_HEALTH_SOCKET"),
+		DependencyTimeout:   defaultTimeout,
+		ShutdownTimeout:     defaultShutdown,
+	}
+
+	var err error
+	if raw := os.Getenv("FORTERIA_DEPENDENCY_TIMEOUT"); raw != "" {
+		cfg.DependencyTimeout, err = time.ParseDuration(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("FORTERIA_DEPENDENCY_TIMEOUT: %w", err)
+		}
+	}
+	if raw := os.Getenv("FORTERIA_SHUTDOWN_TIMEOUT"); raw != "" {
+		cfg.ShutdownTimeout, err = time.ParseDuration(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("FORTERIA_SHUTDOWN_TIMEOUT: %w", err)
+		}
+	}
+	if err := cfg.Validate(); err != nil {
+		return Config{}, err
+	}
+	return cfg, nil
+}
+
+func (c Config) Validate() error {
+	var missing []string
+	if c.DatabaseURL == "" {
+		missing = append(missing, "FORTERIA_DATABASE_URL")
+	}
+	for name, path := range map[string]string{
+		"FORTERIA_GITALY_SOCKET":           c.GitalySocket,
+		"FORTERIA_GITALY_TOKEN_FILE":       c.GitalyTokenFile,
+		"FORTERIA_WORKHORSE_HEALTH_SOCKET": c.WorkhorseHealthSock,
+	} {
+		if path == "" {
+			missing = append(missing, name)
+		} else if !filepath.IsAbs(path) && !strings.HasPrefix(path, "/") {
+			return fmt.Errorf("%s must be an absolute path", name)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("missing required configuration: %s", strings.Join(missing, ", "))
+	}
+	if _, _, err := net.SplitHostPort(c.HTTPAddress); err != nil {
+		return fmt.Errorf("FORTERIA_HTTP_ADDR: %w", err)
+	}
+	u, err := url.Parse(c.DatabaseURL)
+	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") {
+		return fmt.Errorf("FORTERIA_DATABASE_URL must be a valid postgres URL")
+	}
+	if c.DependencyTimeout <= 0 || c.ShutdownTimeout <= 0 {
+		return fmt.Errorf("timeouts must be positive")
+	}
+	return nil
+}
+
+func value(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}

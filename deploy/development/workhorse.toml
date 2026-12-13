@@ -1,0 +1,8 @@
+[health_check_listener]
+network = "unix"
+addr = "/tmp/forteria-development/run/workhorse-health.socket"
+readiness_probe_url = "http://127.0.0.1:8080/health/live"
+check_interval = "2s"
+timeout = "1s"
+max_consecutive_failures = 1
+min_successful_probes = 1

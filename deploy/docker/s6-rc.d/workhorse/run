@@ -1,0 +1,3 @@
+#!/bin/bash
+set -euo pipefail
+exec s6-setuidgid git gitlab-workhorse -listenNetwork unix -listenAddr /var/lib/forteria/run/workhorse.socket -listenUmask 007 -authBackend http://127.0.0.1:8081 -secretPath /etc/forteria/secrets/workhorse.secret -documentRoot /opt/forteria/web -config /etc/forteria/workhorse.toml

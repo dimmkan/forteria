@@ -1,0 +1,111 @@
+#!/bin/bash
+set -euo pipefail
+
+CONFIG_DIR=/etc/forteria
+DATA_DIR=/var/lib/forteria
+RUN_DIR="$DATA_DIR/run"
+PGDATA="$DATA_DIR/postgresql"
+PGSOCKET="$RUN_DIR/postgresql"
+STATE_DIR="$DATA_DIR/state"
+
+log() {
+  printf '{"component":"bootstrap","level":"info","message":"%s"}\n' "$1"
+}
+
+fail() {
+  printf '{"component":"bootstrap","level":"error","message":"%s"}\n' "$1" >&2
+  exit 1
+}
+
+install -d -m 0750 -o root -g git "$CONFIG_DIR" "$CONFIG_DIR/secrets"
+install -d -m 0755 -o root -g root "$DATA_DIR"
+install -d -m 1777 -o root -g root "$RUN_DIR"
+install -d -m 0750 -o git -g git "$DATA_DIR/repositories" "$RUN_DIR/gitaly"
+install -d -m 0750 -o root -g git "$STATE_DIR"
+install -d -m 0750 -o postgres -g postgres "$PGDATA"
+install -d -m 0750 -o postgres -g git "$PGSOCKET"
+install -d -m 0755 -o www-data -g www-data "$RUN_DIR/nginx"
+rm -f "$RUN_DIR/gitaly.socket" "$RUN_DIR/workhorse.socket" "$RUN_DIR/workhorse-health.socket"
+install -m 0644 /opt/forteria/config/gitaly.toml "$CONFIG_DIR/gitaly.toml"
+install -m 0644 /opt/forteria/config/workhorse.toml "$CONFIG_DIR/workhorse.toml"
+
+if [ ! -s "$CONFIG_DIR/secrets/gitaly_token" ]; then
+  openssl rand -hex 32 > "$CONFIG_DIR/secrets/gitaly_token"
+fi
+if [ ! -s "$CONFIG_DIR/secrets/workhorse.secret" ]; then
+  openssl rand -base64 32 > "$CONFIG_DIR/secrets/workhorse.secret"
+fi
+if [ ! -s "$CONFIG_DIR/secrets/shell_token" ]; then
+  openssl rand -hex 32 > "$CONFIG_DIR/secrets/shell_token"
+fi
+chmod 0600 "$CONFIG_DIR/secrets/"*
+chown git:git "$CONFIG_DIR/secrets/"*
+
+cat > "$CONFIG_DIR/forteria.env" <<'EOF'
+FORTERIA_HTTP_ADDR=127.0.0.1:8081
+FORTERIA_DATABASE_URL='postgres://forteria@localhost:5432/forteria?host=/var/lib/forteria/run/postgresql&sslmode=disable'
+FORTERIA_GITALY_SOCKET=/var/lib/forteria/run/gitaly.socket
+FORTERIA_GITALY_TOKEN_FILE=/etc/forteria/secrets/gitaly_token
+FORTERIA_WORKHORSE_HEALTH_SOCKET=/var/lib/forteria/run/workhorse-health.socket
+FORTERIA_DEPENDENCY_TIMEOUT=2s
+FORTERIA_SHUTDOWN_TIMEOUT=15s
+EOF
+chmod 0640 "$CONFIG_DIR/forteria.env"
+chown root:git "$CONFIG_DIR/forteria.env"
+
+gitaly --version
+gitaly configuration validate < "$CONFIG_DIR/gitaly.toml"
+gitlab-workhorse -version
+nginx -t
+
+if [ ! -s "$PGDATA/PG_VERSION" ]; then
+  log "initializing PostgreSQL cluster"
+  s6-setuidgid postgres initdb --pgdata="$PGDATA" --auth-local=trust --encoding=UTF8 --locale=C > "$STATE_DIR/initdb.log"
+  cat >> "$PGDATA/postgresql.conf" <<EOF
+listen_addresses = ''
+unix_socket_directories = '$PGSOCKET'
+logging_collector = off
+EOF
+  printf 'postgresql_initialized_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$STATE_DIR/postgresql.initialized"
+else
+  log "existing PostgreSQL cluster detected"
+fi
+
+s6-setuidgid postgres pg_ctl -D "$PGDATA" -o "-k $PGSOCKET" -w start > "$STATE_DIR/postgresql-start.log"
+cleanup_bootstrap_postgres() {
+  s6-setuidgid postgres pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null 2>&1 || true
+}
+trap cleanup_bootstrap_postgres EXIT
+
+if ! s6-setuidgid postgres psql -h "$PGSOCKET" -U postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname='forteria'" | grep -q 1; then
+  s6-setuidgid postgres createuser -h "$PGSOCKET" -U postgres forteria
+fi
+if ! s6-setuidgid postgres psql -h "$PGSOCKET" -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='forteria'" | grep -q 1; then
+  s6-setuidgid postgres createdb -h "$PGSOCKET" -U postgres -O forteria forteria
+fi
+
+s6-setuidgid postgres psql -h "$PGSOCKET" -U postgres -d forteria -v ON_ERROR_STOP=1 -c 'CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now()); ALTER TABLE schema_migrations OWNER TO forteria' >/dev/null
+(
+  flock -x 9
+  for migration in /opt/forteria/migrations/*.up.sql; do
+    version="$(basename "$migration" .up.sql)"
+    s6-setuidgid postgres psql -h "$PGSOCKET" -U forteria -d forteria -v ON_ERROR_STOP=1 -v migration="$version" -v file="$migration" >/dev/null <<'SQL'
+SELECT pg_advisory_lock(741852963);
+SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = :'migration') AS applied \gset
+\if :applied
+\else
+  BEGIN;
+  \i :file
+  INSERT INTO schema_migrations(version) VALUES (:'migration');
+  COMMIT;
+\endif
+SELECT pg_advisory_unlock(741852963);
+SQL
+  done
+) 9> "$STATE_DIR/migrations.lock"
+log "migrations checked"
+
+cleanup_bootstrap_postgres
+trap - EXIT
+log "starting supervised services"
+exec /init

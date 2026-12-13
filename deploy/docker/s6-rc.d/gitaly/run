@@ -1,0 +1,4 @@
+#!/bin/bash
+set -euo pipefail
+export LD_LIBRARY_PATH=/opt/forteria/lib
+exec s6-setuidgid git gitaly serve /etc/forteria/gitaly.toml
