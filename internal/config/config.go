@@ -11,9 +11,10 @@ import (
 )
 
 const (
-	defaultHTTPAddress = "127.0.0.1:8080"
-	defaultTimeout     = 2 * time.Second
-	defaultShutdown    = 15 * time.Second
+	defaultHTTPAddress       = "127.0.0.1:8080"
+	defaultTimeout           = 2 * time.Second
+	defaultShutdown          = 15 * time.Second
+	defaultReconcileInterval = 5 * time.Second
 )
 
 type Config struct {
@@ -22,8 +23,11 @@ type Config struct {
 	GitalySocket        string
 	GitalyTokenFile     string
 	WorkhorseHealthSock string
+	WorkhorseSecretFile string
+	ShellSecretFile     string
 	DependencyTimeout   time.Duration
 	ShutdownTimeout     time.Duration
+	ReconcileInterval   time.Duration
 }
 
 func Load() (Config, error) {
@@ -33,8 +37,11 @@ func Load() (Config, error) {
 		GitalySocket:        os.Getenv("FORTERIA_GITALY_SOCKET"),
 		GitalyTokenFile:     os.Getenv("FORTERIA_GITALY_TOKEN_FILE"),
 		WorkhorseHealthSock: os.Getenv("FORTERIA_WORKHORSE_HEALTH_SOCKET"),
+		WorkhorseSecretFile: os.Getenv("FORTERIA_WORKHORSE_SECRET_FILE"),
+		ShellSecretFile:     os.Getenv("FORTERIA_SHELL_SECRET_FILE"),
 		DependencyTimeout:   defaultTimeout,
 		ShutdownTimeout:     defaultShutdown,
+		ReconcileInterval:   defaultReconcileInterval,
 	}
 
 	var err error
@@ -48,6 +55,12 @@ func Load() (Config, error) {
 		cfg.ShutdownTimeout, err = time.ParseDuration(raw)
 		if err != nil {
 			return Config{}, fmt.Errorf("FORTERIA_SHUTDOWN_TIMEOUT: %w", err)
+		}
+	}
+	if raw := os.Getenv("FORTERIA_RECONCILE_INTERVAL"); raw != "" {
+		cfg.ReconcileInterval, err = time.ParseDuration(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("FORTERIA_RECONCILE_INTERVAL: %w", err)
 		}
 	}
 	if err := cfg.Validate(); err != nil {
@@ -65,6 +78,8 @@ func (c Config) Validate() error {
 		"FORTERIA_GITALY_SOCKET":           c.GitalySocket,
 		"FORTERIA_GITALY_TOKEN_FILE":       c.GitalyTokenFile,
 		"FORTERIA_WORKHORSE_HEALTH_SOCKET": c.WorkhorseHealthSock,
+		"FORTERIA_WORKHORSE_SECRET_FILE":   c.WorkhorseSecretFile,
+		"FORTERIA_SHELL_SECRET_FILE":       c.ShellSecretFile,
 	} {
 		if path == "" {
 			missing = append(missing, name)
@@ -82,7 +97,7 @@ func (c Config) Validate() error {
 	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") {
 		return fmt.Errorf("FORTERIA_DATABASE_URL must be a valid postgres URL")
 	}
-	if c.DependencyTimeout <= 0 || c.ShutdownTimeout <= 0 {
+	if c.DependencyTimeout <= 0 || c.ShutdownTimeout <= 0 || c.ReconcileInterval <= 0 {
 		return fmt.Errorf("timeouts must be positive")
 	}
 	return nil

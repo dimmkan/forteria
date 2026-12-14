@@ -1,49 +1,40 @@
 # Совместимость с GitLab CE
 
-Baseline: GitLab CE source `19.6.3`, см. [UPSTREAM.md](UPSTREAM.md). Матрица описывает только запланированный срез и не заявляет полную совместимость API v4 или UI.
+Baseline: GitLab CE source `19.6.3`, см. [UPSTREAM.md](UPSTREAM.md). Матрица описывает только реализованный срез и не заявляет полную совместимость API v4 или UI.
 
-Статусы: `verified` — фактически проверено; `foundation` — технический контракт реализован, baseline parity ещё не заявлен; `planned` — не реализовано.
+Статусы: `verified` — фактически проверено в unit/integration/browser/E2E; `foundation` — технический контракт реализован, baseline parity ограничен; `planned` — не реализовано.
 
 ## API и internal flows
 
-| Endpoint / flow | Baseline source | Статус | Отличия / ограничения | Будущая проверка |
+| Endpoint / flow | Baseline source | Статус | Отличия / ограничения | Фактическая проверка |
 |---|---|---|---|---|
-| `GET /health/live` | Forteria technical contract | verified | Не GitLab API; process liveness | Go unit + real HTTP + Docker |
-| `GET /health/ready` | Forteria technical contract | verified | Не GitLab API; PostgreSQL/Gitaly/Workhorse dependency statuses | Failure/ready integration + Docker |
-| `POST /auth/login`, `POST /auth/logout`, CSRF | GitLab sessions views/controllers | planned | Opaque cookie sessions | Browser login, rotation, CSRF |
-| `GET/POST /api/v4/user` | `lib/api/users.rb` | planned | Только сопоставимые поля | Contract DTO/error tests |
-| User registration/settings | `lib/api/users.rb`, profile views | planned | Политика registration задаётся конфигурацией | API + browser |
-| Personal Access Tokens | `doc/api/personal_access_tokens.md` | planned | Hash, scopes, expiry, revocation | API + Git HTTP PAT |
-| `GET /api/v4/namespaces` | `lib/api/namespaces.rb` | planned | Personal/group namespaces | Pagination/visibility tests |
-| `GET/POST /api/v4/groups`, subgroup paths | `lib/api/groups.rb` | planned | Нет переноса непустых групп | Recursive hierarchy integration |
-| `GET/PATCH/DELETE /api/v4/groups/:id` | `lib/api/groups.rb` | planned | Delete только пустой группы | Atomic rename/delete tests |
-| Group/project members | `lib/api/members.rb` | planned | Пять MVP roles | Effective role matrix |
-| `GET/POST /api/v4/projects` | `lib/api/projects.rb` | planned | Lifecycle states видны безопасно | PostgreSQL + real Gitaly |
-| `GET/PATCH/DELETE /api/v4/projects/:id` | `lib/api/projects.rb` | planned | Immutable physical path | Rename/delete recovery tests |
-| `GET /projects/:id/repository/branches` | `lib/api/branches.rb` | planned | Read only | Real Gitaly contract |
-| `GET /projects/:id/repository/tags` | `lib/api/tags.rb` | planned | Read only | Real Gitaly contract |
-| `GET /projects/:id/repository/tree` | `lib/api/repositories.rb` | planned | Bounded pagination | Tree/pagination tests |
-| Repository files/raw/README | `lib/api/repository_files.rb` | planned | Read only, streaming/size limits | Blob and XSS tests |
-| `GET /projects/:id/repository/commits[/:sha]` | `lib/api/commits.rb` | planned | List + summary | Real commits fixtures |
-| Git HTTP upload/receive pack | `repositories/git_http_controller.rb`, Workhorse | planned | PAT only, canonical project ID | Real Git CLI clone/fetch/pull/push |
-| `/api/v4/internal/allowed` | `lib/api/internal/base.rb` | planned | Unix socket + shell JWT secret | Real Gitaly callback contract |
-| `/api/v4/internal/pre_receive` | `lib/api/internal/base.rb` | planned | Минимальный подтверждённый response | Push integration |
-| `/api/v4/internal/post_receive` | `lib/api/internal/base.rb` | planned | Async post-receive следующих этапов | Push integration |
+| `GET /health/live` | Forteria technical contract | verified | Не GitLab API | Go unit + real HTTP + Docker |
+| `GET /health/ready` | Forteria technical contract | verified | PostgreSQL/Gitaly/Workhorse statuses | Real dependencies + Docker healthcheck |
+| Personal Access Tokens | `doc/api/personal_access_tokens.md` | foundation | Только `forteriactl`; SHA-256 digest, expiration/revocation, read/write scopes | Real Git + negative PAT matrix |
+| Projects create/get/delete | `lib/api/projects.rb` | foundation | Только `forteriactl`, personal namespace, owner membership; REST CRUD отсутствует | Real Gitaly lifecycle + restart/recreate |
+| `GET /projects/:id/repository/branches` | `lib/api/branches.rb`, `lib/api/entities/branch.rb` | foundation | Read only; numeric ID; `page`, `per_page`, `page_token`; без search/sort; `merged/protected` и protection flags фиксированы; relative `web_url` | Real branches/default + pagination bounds |
+| `GET /projects/:id/repository/tags` | `lib/api/tags.rb`, `lib/api/entities/tag.rb` | foundation | Read only; без search/sort/version; releases всегда `null`; relative DTO subset | Real lightweight/annotated tag |
+| `GET /projects/:id/repository/tree` | `lib/api/repositories.rb`, `lib/api/entities/tree_object.rb` | foundation | `ref`, `path`, `recursive`, bounded legacy/keyset pagination; `with_last_commit` не реализовано | Real E2E: omitted/empty root path, default/explicit ref, recursive, legacy/keyset pages; nested/encoded/Unicode paths; empty root `200 []`; missing path/ref и unauthorized private `404` |
+| `GET /projects/:id/repository/files/:file_path/raw` | `lib/api/files.rb` | foundation | `ref` + URL-encoded nested path; streaming; LFS и metadata HEAD отсутствуют | Real raw blob, MIME, missing/traversal paths |
+| `GET /projects/:id/repository/commits` | `lib/api/commits.rb`, `lib/api/entities/commit.rb` | foundation | `ref_name`, bounded pagination; filters/stats/diff/all отсутствуют | Real list + root/second commits |
+| `GET /projects/:id/repository/commits/:sha` | `lib/api/commits.rb`, `lib/api/entities/commit.rb` | foundation | Commit summary без stats/diff/comments; relative `web_url` | Real SHA + missing SHA |
+| Git HTTP upload/receive pack | `repositories/git_http_controller.rb`, Workhorse sources | verified | Username + PAT; public anonymous read; canonical numeric project identity; personal namespace only | System Git clone/fetch/pull/push, branches/tags, second clone |
+| `/api/v4/internal/allowed` | `lib/api/internal/base.rb`, Gitaly `internal/gitlab/http_client.go` | verified | Loopback + `Gitlab-Shell-Api-Request`; повторная membership и canonical relative_path проверка | Real receive-pack + public NGINX 404 |
+| `/api/v4/internal/pre_receive` | те же sources | verified | Возвращает только `reference_counter_increased`; reference counters следующих этапов отсутствуют | Real push |
+| `/api/v4/internal/post_receive` | те же sources | verified | `reference_counter_decreased` и empty messages; async jobs отсутствуют | Real push |
+| Auth/users/groups/settings REST/UI | `lib/api/users.rb`, `lib/api/groups.rb` | planned | Вне vertical slice | Следующие этапы |
+
+Все repository read endpoints используют только official Gitaly RPC. Private project скрывается как 404 для authenticated unauthorized actor и anonymous API caller. Git HTTP missing/invalid credentials возвращает 401 и `WWW-Authenticate` без token details. Pack/blob payloads не буферизуются целиком в Go.
 
 ## UI flows
 
-| Flow | Baseline source | Статус | Отличия | Будущая проверка |
+| Flow | Baseline source | Статус | Отличия | Фактическая проверка |
 |---|---|---|---|---|
-| AppShell | `super_sidebar/`, `framework/super_sidebar.scss` | foundation | Только Forteria brand + development preview, без product navigation | Screenshots 1440/375, keyboard |
-| Base controls | Pajamas `140.0.2`, framework buttons/forms/flash | foundation | Минимальные primitives для tokens | Unit + browser states |
-| Login/registration | `app/views/devise/`, profile sources | planned | Forteria brand | CE baseline comparison |
-| Personal/group lists | `app/views/dashboard/`, `groups/` | planned | Только реализованные controls | Loading/empty/error |
-| Create group/subgroup | `app/views/groups/new/`, `pages/groups/new/` | planned | MVP constraints | API + browser |
-| Group settings/members | `app/views/groups/settings/`, members sources | planned | Пять roles | Permission matrix |
-| Create project | `app/views/projects/new/`, `projects/new_v2/` | planned | Нет import/future controls | Lifecycle integration |
-| Project tree/blob/README | `repository/`, `app/views/projects/tree|blob/` | planned | Read only | Real Gitaly + screenshots |
-| Branches/tags | `app/views/projects/branches|tags/` | planned | Read only | Real Gitaly |
-| Commits list/summary | `projects/commits/`, `projects/commit/` | planned | Diff не входит в MVP | Real Gitaly + screenshots |
-| Project/user settings | `projects/settings/`, `profiles/` | planned | Только базовые настройки | Browser + authorization |
+| AppShell и brand | `super_sidebar/`, `framework/super_sidebar.scss` | foundation | Forteria horizontal lockup + light theme; product navigation отсутствует | Production screenshots 1440/375, keyboard, console/network |
+| Icons/manifest | Forteria approved master | verified | Все производные из одного PNG; local assets only | Dimensions/MIME/ICO/maskable + production asset checksum |
+| Base controls | Pajamas `140.0.2`, framework buttons/forms/flash | foundation | Development preview primitives | Vitest + Playwright states |
+| Login/registration | `app/views/devise/`, profile sources | planned | Не входит в этап | — |
+| Project tree/blob/README UI | repository sources | planned | REST-only vertical slice | — |
+| Groups/members/settings | GitLab CE sources | planned | Не входит в этап | — |
 
-Screenshot comparison будет отдельно фиксировать baseline CE screenshot, Forteria screenshot, viewport, browser и осознанные brand diff. Текущие screenshots доказывают только работу tokens/primitives.
+Screenshots: `docs/screenshots/home-{1440,375}.png`, `design-preview-{1440,375}.png`. Они подтверждают brand installation и foundation tokens, а не полный GitLab visual parity.

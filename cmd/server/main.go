@@ -10,12 +10,17 @@ import (
 	"syscall"
 	"time"
 
+	"forteria.dev/forteria/internal/auth"
 	"forteria.dev/forteria/internal/config"
 	"forteria.dev/forteria/internal/database"
 	"forteria.dev/forteria/internal/gitaly"
 	"forteria.dev/forteria/internal/githttp"
 	"forteria.dev/forteria/internal/httpapi"
+	"forteria.dev/forteria/internal/internalapi"
 	"forteria.dev/forteria/internal/observability"
+	"forteria.dev/forteria/internal/permissions"
+	"forteria.dev/forteria/internal/projects"
+	"forteria.dev/forteria/internal/repositories"
 )
 
 func main() {
@@ -39,9 +44,21 @@ func run(logger *slog.Logger) error {
 	}
 	defer db.Close()
 
-	gitalyChecker := gitaly.NewChecker(cfg.GitalySocket, cfg.GitalyTokenFile)
+	gitalyClient, err := gitaly.Dial(cfg.GitalySocket, cfg.GitalyTokenFile)
+	if err != nil {
+		return errors.New("gitaly client initialization failed")
+	}
+	defer gitalyClient.Close()
+	verifier, err := internalapi.NewVerifier(cfg.WorkhorseSecretFile, cfg.ShellSecretFile)
+	if err != nil {
+		return errors.New("service authentication initialization failed")
+	}
+	store := projects.NewStore(db.DB)
+	tokenService := auth.NewTokenService(db.DB)
+	permissionService := permissions.NewService(store)
+	lifecycle := repositories.NewLifecycle(db.DB, gitalyClient)
 	workhorseChecker := githttp.NewWorkhorseChecker(cfg.WorkhorseHealthSock)
-	handler := httpapi.NewHealthHandler(
+	healthHandler := httpapi.NewHealthHandler(
 		httpapi.Dependency{Name: "postgresql", Check: func(ctx context.Context) error {
 			checkCtx, cancel := context.WithTimeout(ctx, cfg.DependencyTimeout)
 			defer cancel()
@@ -50,7 +67,7 @@ func run(logger *slog.Logger) error {
 		httpapi.Dependency{Name: "gitaly", Check: func(ctx context.Context) error {
 			checkCtx, cancel := context.WithTimeout(ctx, cfg.DependencyTimeout)
 			defer cancel()
-			return gitalyChecker.Check(checkCtx)
+			return gitalyClient.Check(checkCtx)
 		}},
 		httpapi.Dependency{Name: "workhorse", Check: func(ctx context.Context) error {
 			checkCtx, cancel := context.WithTimeout(ctx, cfg.DependencyTimeout)
@@ -58,15 +75,22 @@ func run(logger *slog.Logger) error {
 			return workhorseChecker.Check(checkCtx)
 		}},
 	)
+	router := httpapi.NewRouter(
+		healthHandler,
+		httpapi.NewRepositoryHandler(store, tokenService, permissionService, repositories.NewReader(gitalyClient)),
+		internalapi.NewHandler(store, permissionService, verifier),
+		githttp.NewAuthorizationHandler(store, tokenService, permissionService, gitalyClient, verifier),
+	)
+	reconcileCtx, stopReconcile := context.WithCancel(context.Background())
+	defer stopReconcile()
+	go reconcileLoop(reconcileCtx, logger, lifecycle, cfg.ReconcileInterval)
 	server := &http.Server{
 		Addr:              cfg.HTTPAddress,
-		Handler:           observability.Middleware(logger, handler),
+		Handler:           observability.Middleware(logger, router),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-	server.RegisterOnShutdown(func() {
-		logger.Info("server draining")
-	})
+	server.RegisterOnShutdown(stopReconcile)
 	serveErrors := make(chan error, 1)
 	go func() {
 		logger.Info("server listening", "address", cfg.HTTPAddress)
@@ -86,5 +110,23 @@ func run(logger *slog.Logger) error {
 		ctx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 		defer cancel()
 		return server.Shutdown(ctx)
+	}
+}
+
+func reconcileLoop(ctx context.Context, logger *slog.Logger, lifecycle *repositories.Lifecycle, interval time.Duration) {
+	for {
+		reconcileCtx, cancel := context.WithTimeout(ctx, time.Minute)
+		err := lifecycle.Reconcile(reconcileCtx)
+		cancel()
+		if err != nil && ctx.Err() == nil {
+			logger.Error("repository reconciliation incomplete", "error", err.Error())
+		}
+		timer := time.NewTimer(interval)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
 	}
 }

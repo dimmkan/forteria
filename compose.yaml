@@ -3,17 +3,17 @@ services:
     build:
       context: .
       args:
-        VERSION: 0.1.0
+        VERSION: 0.2.0
         REVISION: ${FORTERIA_REVISION:-local}
-    image: forteria:0.1.0
+    image: forteria:0.2.0
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:18080:8080"
     volumes:
-      - forteria-config:/etc/forteria
-      - forteria-data:/var/lib/forteria
+      - forteria-stage1-config:/etc/forteria
+      - forteria-stage1-data:/var/lib/forteria
     stop_grace_period: 45s
     restart: unless-stopped
 
 volumes:
-  forteria-config:
-  forteria-data:
+  forteria-stage1-config:
+  forteria-stage1-data:

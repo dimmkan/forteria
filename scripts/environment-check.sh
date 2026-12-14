@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
-NAME="${FORTERIA_CONTAINER:-forteria-stage0}"
-docker exec -i "$NAME" bash -s <<'CHECK'
+export MSYS_NO_PATHCONV=1
+NAME="${FORTERIA_CONTAINER:-forteria-stage1}"
+PORT="${FORTERIA_PORT:-18080}"
+DOCKER=(docker)
+if [[ -n "${DOCKER_CONTEXT:-}" ]]; then
+  DOCKER+=(--context "$DOCKER_CONTEXT")
+fi
+"${DOCKER[@]}" exec -i "$NAME" bash -s <<'CHECK'
 set -euo pipefail
 gitaly --version
 gitaly configuration validate < /etc/forteria/gitaly.toml
@@ -14,5 +20,5 @@ psql -h /var/lib/forteria/run/postgresql -U postgres -d "$database" -v ON_ERROR_
 dropdb -h /var/lib/forteria/run/postgresql -U postgres "$database"
 trap - EXIT
 CHECK
-curl --fail --silent --show-error "http://127.0.0.1:${FORTERIA_PORT:-8080}/health/live"
-curl --fail --silent --show-error "http://127.0.0.1:${FORTERIA_PORT:-8080}/health/ready"
+curl --disable --fail --silent --show-error "http://127.0.0.1:$PORT/health/live"
+curl --disable --fail --silent --show-error "http://127.0.0.1:$PORT/health/ready"

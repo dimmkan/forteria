@@ -2,42 +2,90 @@
 
 ## Cold setup
 
-Поддерживаемый runtime — Docker на Linux x86_64/arm64. На Windows используется Docker Desktop; Bash scripts запускаются из Git Bash. Не требуется локальный PostgreSQL, Gitaly, Workhorse, Go или Node.js для запуска image.
+Поддерживаемый runtime — Docker на Linux x86_64/arm64. На Windows используется Docker Desktop; Bash scripts запускаются из Git Bash. Для запуска image не требуется локальный PostgreSQL, Gitaly, Workhorse, Go или Node.js.
 
 ```bash
-export FORTERIA_VERSION=0.1.0
+export FORTERIA_VERSION=0.2.0
 export FORTERIA_REVISION="$(git rev-parse HEAD)"
 ./scripts/docker-build.sh
-docker volume create forteria-config
-docker volume create forteria-data
 docker run -d \
-  --name forteria-stage0 \
-  --publish 127.0.0.1:8080:8080 \
-  --volume forteria-config:/etc/forteria \
-  --volume forteria-data:/var/lib/forteria \
+  --name forteria-stage1 \
+  --publish 127.0.0.1:18080:8080 \
+  --volume forteria-stage1-config:/etc/forteria \
+  --volume forteria-stage1-data:/var/lib/forteria \
   --stop-timeout 45 \
-  forteria:0.1.0
+  forteria:0.2.0
+curl --fail http://127.0.0.1:18080/health/live
+curl --fail http://127.0.0.1:18080/health/ready
 ```
 
-Первый entrypoint создаёт PostgreSQL cluster, role/database, три независимых случайных secret и schema migration marker. Повторный запуск использует существующие состояния и не инициализирует cluster заново. Secrets не печатаются. PostgreSQL доступен только через Unix socket; Gitaly и Workhorse health — Unix sockets; наружу публикуется только явно проброшенный NGINX port.
+Entrypoint идемпотентно создаёт PostgreSQL cluster, role/database, три независимых случайных secret и применяет migrations под advisory lock. Секреты не печатаются и не встраиваются в image. PostgreSQL, Gitaly и Workhorse health доступны через Unix sockets; публичен только NGINX. `docker compose up --build -d` — convenience wrapper с теми же volumes.
 
-`docker compose up --build -d` — convenience wrapper с теми же volumes. Основной сценарий остаётся `docker run`.
+Не удаляйте named volumes при recreate. Для обычного Docker Desktop на Windows можно задать `DOCKER_CONTEXT=desktop-linux`; scripts build и E2E принимают эту переменную.
 
-## Проверка
+## Технические пользователи, проекты и PAT
+
+Открытого setup endpoint и default administrator/password нет. Локальный администратор runtime использует `docker exec` и `forteriactl`:
+
+```bash
+docker exec forteria-stage1 forteriactl user create --username alice
+docker exec forteria-stage1 forteriactl project create \
+  --owner alice --path demo --name demo --visibility private
+docker exec forteria-stage1 forteriactl project get --id 1
+docker exec forteria-stage1 forteriactl project delete --id 1
+```
+
+Create повторно использует существующий logical project и immutable physical path. Delete идемпотентен; tombstone остаётся `deleted`, а повторный create того же project не создаёт repository заново.
+
+PAT создаётся только локально и исходное значение возвращается один раз:
+
+```bash
+docker exec forteria-stage1 forteriactl pat create \
+  --user alice --name local-git \
+  --scopes read_repository,write_repository \
+  --expires-at 2027-12-31T23:59:59Z
+```
+
+Не сохраняйте вывод в shell history, logs или отчёты. В БД находится SHA-256 digest случайного opaque token. Поддерживаются expiration, revocation и scopes `read_repository`, `write_repository`; write включает read. Revoke: `forteriactl pat revoke --user alice --id <token-id>`. Git HTTP принимает username + PAT через Basic; REST read API — `PRIVATE-TOKEN` header. Query-string tokens и browser cookies не принимаются.
+
+## Repository lifecycle и recovery
+
+`repositories` хранит `creating`, `ready`, `failed`, `deleting`, `deleted`, immutable `@forteria/<32 hex>.git`, operation ID/kind/timestamps/attempts и safe error code. Server запускает reconciliation при старте и каждые 5 секунд; ручной запуск:
+
+```bash
+docker exec forteria-stage1 forteriactl repositories reconcile
+```
+
+Create сначала проверяет `RepositoryExists`. Delete выполняется только с delete operation metadata; `RepositoryExists`/`RemoveRepository` подтверждают фактический результат. Timeout/cancellation оставляет операцию для retry. Нет общей ACID-транзакции PostgreSQL/Gitaly.
+
+## Stage 1 Git E2E
+
+Основной сценарий использует реальные PostgreSQL, Gitaly, Workhorse, NGINX и системный Git на host, порт `18080`, новые container и named volumes. Существующие volumes не удаляются.
+
+```bash
+export FORTERIA_VERSION=0.2.0
+export FORTERIA_REVISION="$(git rev-parse HEAD)"
+./scripts/docker-build.sh
+DOCKER_CONTEXT=desktop-linux FORTERIA_PORT=18080 \
+  ./scripts/stage1-e2e.sh > .cache/stage1-e2e.log 2>&1
+```
+
+Suite проверяет empty clone, README/nested files, main/feature/tag, fetch/pull, independent second clone, commits в обоих направлениях, repository API, idempotent lifecycle, recovery fixtures, graceful restart, recreate на тех же volumes, negative authorization matrix, disconnect, healthcheck и отсутствие PAT в logs. PAT передаётся через временный `GIT_ASKPASS` и stdin curl config; remote URLs, process arguments и отчёты его не содержат. На Windows suite использует native temp paths и изолированный Git credential config.
+
+Последние строки результата: `STAGE1_E2E_RESULT=PASS`, container и volume names. Контейнер остаётся для browser/production проверок; временные host credentials удаляются trap. Для диагностики используются `docker logs <container>` без вывода сохранённых PAT.
+
+## Проверка и graceful shutdown
 
 ```bash
 ./scripts/environment-check.sh
-curl --fail http://127.0.0.1:8080/health/live
-curl --fail http://127.0.0.1:8080/health/ready
-docker inspect --format '{{json .State.Health}}' forteria-stage0
-docker logs forteria-stage0
-docker stop --time 45 forteria-stage0
-docker start forteria-stage0
+curl --fail http://127.0.0.1:18080/health/live
+curl --fail http://127.0.0.1:18080/health/ready
+docker inspect --format '{{json .State.Health}}' forteria-stage1
+docker stop --time 45 forteria-stage1
+docker start forteria-stage1
 ```
 
-`environment-check.sh` вызывает Gitaly/Workhorse version, Gitaly config validation, PostgreSQL `SELECT 1`, создаёт и удаляет временную test database и выполняет реальные HTTP live/ready requests. Для повторной проверки persistence удалите контейнер без `-v` и создайте новый с теми volumes: cluster marker, database и secrets сохранятся.
-
-Graceful shutdown управляется S6 dependency chain: NGINX → Go → Workhorse → Gitaly → PostgreSQL. `docker stop` отправляет SIGTERM; таймаут установлен 45 секунд.
+`environment-check.sh` вызывает версии/config validation, PostgreSQL `SELECT 1`, temporary database и live/ready requests. S6 завершает NGINX и Go, затем Workhorse/Gitaly, PostgreSQL последним. Runtime socket files очищаются перед restart service; `libiconv` зарегистрирован через system loader для bundled Gitaly Git.
 
 ## Upgrade
 
@@ -45,39 +93,27 @@ Graceful shutdown управляется S6 dependency chain: NGINX → Go → W
 2. Собрать новый numeric version tag с новым `FORTERIA_VERSION` и immutable `FORTERIA_REVISION`.
 3. Остановить старый контейнер и создать новый с теми named volumes и новым image.
 4. Entrypoint применит только отсутствующие migrations под PostgreSQL advisory lock и локальным migration lock.
-5. Проверить readiness, logs, versioned OCI labels и functional smoke tests нового релиза.
+5. Проверить readiness, logs, OCI labels, Git clone/fetch/push и repository API.
 
-Внутри этапа baseline GitLab `19.6.3` не меняется. Baseline update требует отдельного этапа с compatibility/migration review.
-
-## Rollback
-
-Остановить новый контейнер и запустить предыдущий numeric image с теми volumes только если предыдущий image поддерживает текущую schema version. Для destructive/incompatible migrations требуется явный rollback ADR; автоматический downgrade schema не выполняется. При несовместимости восстанавливается backup, сделанный до upgrade, в новые пустые volumes.
+Baseline GitLab `19.6.3` внутри этапа не меняется. Rollback на предыдущий image допустим только если он поддерживает текущую schema version; автоматический downgrade не выполняется. Для несовместимой schema восстановите backup в новые пустые volumes.
 
 ## Backup / restore
 
-На этапе 0 поддерживается cold backup остановленного technical runtime, включая PostgreSQL и repository volume. Это не заменяет будущий online Gitaly backup API.
+Поддерживается cold backup остановленного runtime, включая PostgreSQL и repository volume.
 
 ```bash
-docker stop --time 45 forteria-stage0
+docker stop --time 45 forteria-stage1
 docker run --rm \
-  -v forteria-config:/source/config:ro \
-  -v forteria-data:/source/data:ro \
+  -v forteria-stage1-config:/source/config:ro \
+  -v forteria-stage1-data:/source/data:ro \
   -v "$PWD/backups:/backup" \
   alpine:3.23 \
-  sh -c 'cd /source && tar -czf /backup/forteria-0.1.0-config-data.tar.gz config data'
-docker start forteria-stage0
+  sh -c 'cd /source && tar -czf /backup/forteria-0.2.0-config-data.tar.gz config data'
+docker start forteria-stage1
 ```
 
-Restore выполняется на остановленном runtime в заранее созданные пустые named volumes; существующие volumes предварительно сохраняются отдельно. Распаковываются оба каталога с сохранением ownership, затем запускается тот же numeric image. После restore проверяются migration version, readiness и отсутствие повторной инициализации. Online backup/restore и reconciliation Git metadata появятся в соответствующем следующем этапе.
+Restore выполняется на остановленном runtime в заранее созданные пустые named volumes с сохранением ownership. После restore проверяются migration version, readiness, repository SHA и отсутствие повторной инициализации. Online Gitaly backup API относится к следующим этапам.
 
-## Первый администратор
+## Известная регрессия stage 0
 
-Безопасный bootstrap первого администратора — отдельная следующая задача: одноразовый интерактивный `forteriactl` flow с явным вводом/передачей секрета без shell history и logs, Argon2id и принудительной ротацией. На этапе 0 пользователь и default password не создаются.
-
-## Runtime labels
-
-```bash
-docker inspect forteria:0.1.0 --format '{{json .Config.Labels}}'
-```
-
-Labels содержат Forteria version, source revision и `dev.forteria.gitlab-ce-baseline=19.6.3`.
+Повторный smoke старого `forteria:0.1.0` выявил отсутствие `libiconv.so.2` у bundled Gitaly Git и stale Workhorse health socket после crash-loop. В `0.2.0` добавлены loader registration и очистка socket перед запуском. Также annotated-тег `stage-0` указывает на `79147af`, тогда как technical foundation HEAD — `6b6bc91`; тег и история не изменялись.

@@ -8,6 +8,8 @@
 
 Основа: 14px body/20px line-height, 8px-based spacing scale, 32px medium controls, 4px/8px radii, neutral surfaces и blue focus ring. Forteria brand задаёт только logo/wordmark и не заменяет GitLab visual language. Реализован один light theme.
 
+Этап 1 использует утверждённый `brand/source/forteria-master.png`. AppShell содержит master-derived horizontal lockup 126×28 (112×25 на mobile), HomeView — полный logo. Favicon/PWA используют только упрощённый symbol без wordmark; maskable symbol занимает 58% canvas. Light/dark и monochrome variants, clear space и минимальные размеры зафиксированы в `brand/README.md`.
+
 AppShell сверяется по `app/assets/javascripts/super_sidebar/components/super_sidebar.vue`, `super_topbar.vue`, `app/assets/stylesheets/framework/super_sidebar.scss`, `variables.scss`. На этапе 0 представлены header, skip link и content container без product navigation.
 
 ## Viewports и browser checks

@@ -87,12 +87,11 @@ a {
   min-width: 0;
 }
 
-.brand-logo {
+.brand-lockup {
+  display: block;
   flex-shrink: 0;
-}
-
-.brand-wordmark {
-  max-width: 100%;
+  width: 126px;
+  height: 28px;
 }
 
 .environment {
@@ -350,8 +349,9 @@ a {
     padding-inline: var(--gl-spacing-scale-4);
   }
 
-  .brand-wordmark {
-    width: 96px;
+  .brand-lockup {
+    width: 112px;
+    height: 25px;
   }
 
   .preview-row .f-button {

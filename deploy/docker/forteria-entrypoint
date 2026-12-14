@@ -47,6 +47,9 @@ FORTERIA_DATABASE_URL='postgres://forteria@localhost:5432/forteria?host=/var/lib
 FORTERIA_GITALY_SOCKET=/var/lib/forteria/run/gitaly.socket
 FORTERIA_GITALY_TOKEN_FILE=/etc/forteria/secrets/gitaly_token
 FORTERIA_WORKHORSE_HEALTH_SOCKET=/var/lib/forteria/run/workhorse-health.socket
+FORTERIA_WORKHORSE_SECRET_FILE=/etc/forteria/secrets/workhorse.secret
+FORTERIA_SHELL_SECRET_FILE=/etc/forteria/secrets/shell_token
+FORTERIA_RECONCILE_INTERVAL=5s
 FORTERIA_DEPENDENCY_TIMEOUT=2s
 FORTERIA_SHUTDOWN_TIMEOUT=15s
 EOF

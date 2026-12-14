@@ -1,6 +1,6 @@
 # Архитектура Forteria
 
-Статус: этап 0, технический фундамент. Целевой baseline и источники: [UPSTREAM.md](UPSTREAM.md). Forteria развивается до полного функционального и внешнего паритета со stable GitLab CE; текущие health endpoints и design preview не являются реализацией MVP.
+Статус: этап 1, Gitaly + Workhorse integration spike. Целевой baseline и источники: [UPSTREAM.md](UPSTREAM.md). Forteria развивается до полного функционального и внешнего паритета со stable GitLab CE; текущий vertical slice не является реализацией всего MVP.
 
 ## Компоненты
 
@@ -103,9 +103,12 @@ sequenceDiagram
   alt RPC succeeded
     A->>P: compare-and-set creating -> ready
     A-->>U: project DTO
-  else RPC failed
+  else definitive RPC failure
     A->>P: compare-and-set creating -> failed + safe error code
-    A-->>U: failure; recovery can retry idempotently
+    A-->>U: failure; explicit retry uses the same immutable path
+  else timeout/cancellation with uncertain outcome
+    A->>P: remain creating + operation metadata
+    A-->>U: failure; startup/periodic reconciliation rechecks RepositoryExists
   end
 ```
 
@@ -163,11 +166,13 @@ sequenceDiagram
   B->>A: GET project tree (project ID, path, ref)
   A->>R: authorize read repository
   A->>G: FindDefaultBranchName if ref absent
-  A->>G: GetTreeEntries (paginated)
-  opt last commit / README
-    A->>G: FindCommit / GetBlob (stream, size limit)
+  A->>G: GetTreeEntries (limit/offset или page_token)
+  A-->>B: tree DTO; пустой repository -> []
+  opt raw file
+    A->>G: TreeEntry (ref + path, limit=1, OID/metadata)
+    A->>G: GetBlob (stream chunks)
+    A-->>B: streamed raw body с request cancellation
   end
-  A-->>B: tree DTO + loading/error/empty states
 ```
 
 ### Rename root group
@@ -206,6 +211,6 @@ sequenceDiagram
   end
 ```
 
-## Этап 0 health contract
+## Health contract
 
 `GET /health/live` проверяет только работоспособность HTTP process и возвращает 200. `GET /health/ready` выполняет реальные PostgreSQL `SELECT 1`, Gitaly RPC `ServerInfo` и Workhorse readiness HTTP request; любая обязательная ошибка даёт 503 с per-dependency statuses. Обе конечные точки не требуют аутентификации и не раскрывают DSN, socket secrets или внутренние paths.

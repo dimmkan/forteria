@@ -16,15 +16,16 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ ./cmd/
 COPY internal/ ./internal/
-ARG VERSION=0.1.0
+ARG VERSION=0.2.0
 ARG REVISION=unknown
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags "-s -w -X main.version=${VERSION} -X main.revision=${REVISION}" -o /out/forteria-server ./cmd/server
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags "-s -w -X main.version=${VERSION} -X main.revision=${REVISION}" -o /out/forteria-server ./cmd/server && \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -o /out/forteriactl ./cmd/forteriactl
 
 FROM gitlab/gitlab-ce@sha256:e77539eb7fdda954ae9abee29c893656b3e9978e123765bab4c409e742a1bc1e AS upstream-artifacts
 RUN test -x /opt/gitlab/embedded/bin/gitaly && test -x /opt/gitlab/embedded/bin/gitlab-workhorse
 
 FROM postgres:${POSTGRES_VERSION}-trixie@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a AS runtime
-ARG VERSION=0.1.0
+ARG VERSION=0.2.0
 ARG REVISION=unknown
 ARG GITLAB_CE_BASELINE=19.6.3
 ARG S6_OVERLAY_VERSION=3.2.1.0
@@ -36,7 +37,17 @@ LABEL org.opencontainers.image.title="Forteria" \
       dev.forteria.gitlab-ce-baseline="${GITLAB_CE_BASELINE}"
 ENV DEBIAN_FRONTEND=noninteractive \
     PATH="/command:/usr/lib/postgresql/16/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
-    LD_LIBRARY_PATH="/opt/forteria/lib"
+    LD_LIBRARY_PATH="/opt/forteria/lib" \
+    FORTERIA_HTTP_ADDR="127.0.0.1:8081" \
+    FORTERIA_DATABASE_URL="postgres://forteria@localhost:5432/forteria?host=/var/lib/forteria/run/postgresql&sslmode=disable" \
+    FORTERIA_GITALY_SOCKET="/var/lib/forteria/run/gitaly.socket" \
+    FORTERIA_GITALY_TOKEN_FILE="/etc/forteria/secrets/gitaly_token" \
+    FORTERIA_WORKHORSE_HEALTH_SOCKET="/var/lib/forteria/run/workhorse-health.socket" \
+    FORTERIA_WORKHORSE_SECRET_FILE="/etc/forteria/secrets/workhorse.secret" \
+    FORTERIA_SHELL_SECRET_FILE="/etc/forteria/secrets/shell_token" \
+    FORTERIA_DEPENDENCY_TIMEOUT="2s" \
+    FORTERIA_SHUTDOWN_TIMEOUT="15s" \
+    FORTERIA_RECONCILE_INTERVAL="5s"
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git nginx openssl xz-utils && \
     rm -rf /var/lib/apt/lists/* && \
@@ -61,11 +72,14 @@ RUN arch="$(uname -m)" && \
     tar -C / -Jxpf /tmp/s6-arch.tar.xz && \
     rm -f /tmp/s6-*.tar.xz
 COPY --from=go-build /out/forteria-server /usr/local/bin/forteria-server
+COPY --from=go-build /out/forteriactl /usr/local/bin/forteriactl
 COPY --from=web-build /src/dist/ /opt/forteria/web/
 COPY --from=upstream-artifacts /opt/gitlab/embedded/bin/gitaly /usr/local/bin/gitaly
 COPY --from=upstream-artifacts /opt/gitlab/embedded/bin/gitlab-workhorse /usr/local/bin/gitlab-workhorse
 COPY --from=upstream-artifacts /opt/gitlab/embedded/lib/libiconv.so.2.6.0 /opt/forteria/lib/libiconv.so.2.6.0
-RUN ln -s libiconv.so.2.6.0 /opt/forteria/lib/libiconv.so.2
+RUN ln -s libiconv.so.2.6.0 /opt/forteria/lib/libiconv.so.2 && \
+    ln -s /opt/forteria/lib/libiconv.so.2 /usr/local/lib/libiconv.so.2 && \
+    ldconfig
 COPY migrations/ /opt/forteria/migrations/
 COPY licenses/ /opt/forteria/licenses/
 COPY deploy/docker/forteria-entrypoint /usr/local/bin/forteria-entrypoint

@@ -1,6 +1,6 @@
 # Upstream baseline
 
-Дата проверки: 2026-12-13. Baseline неизменен в течение этапа 0.
+Дата проверки: 2026-12-14. Baseline неизменен в течение этапов 0–1.
 
 ## Зафиксированные версии
 
@@ -19,6 +19,8 @@
 
 Полный GitLab archive точного tag и sparse Gitaly checkout расположены в `.cache/upstream/`, Pajamas package — в `.cache/pajamas/`. `.cache/` исключён из Git. Официальный archive URL: `https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab/repository/archive.tar.gz?sha=v19.6.3-ee`.
 
+Go client не описывается собственными proto: `go.mod` фиксирует `gitlab.com/gitlab-org/gitaly/v19 v19.6.3`, а `go.sum` — его checksum. Используются официальные generated definitions `proto/go/gitalypb/*.pb.go` из этого module, соответствующие `proto/*.proto` pinned checkout. Воспроизводимая установка client выполняется `go mod download` в Docker build.
+
 ## Лицензионные границы
 
 Проверены GitLab `LICENSE`, `ee/LICENSE` и Gitaly `LICENSE` выбранных тегов.
@@ -36,16 +38,19 @@
 | Область | Точный контракт и source path |
 |---|---|
 | Создание | `RepositoryService.CreateRepository` — `proto/repository.proto`; request `CreateRepositoryRequest` там же; реализация `internal/gitaly/service/repository/create_repository.go` |
+| Существование | `RepositoryService.RepositoryExists` — `proto/repository.proto`, `internal/gitaly/service/repository/repository_exists.go`; отсутствующий repository возвращает `exists=false` |
 | Удаление | `RepositoryService.RemoveRepository` (не `DeleteRepository`) — `proto/repository.proto`, `internal/gitaly/service/repository/remove.go`; RPC перемещает repository во временное removed-имя |
 | Repository identity | `Repository.storage_name`, `relative_path`, `gl_repository`, `gl_project_path` — `proto/shared.proto` |
-| Refs/default branch | `RefService.ListRefs`, `FindDefaultBranchName`, `FindAllBranchNames`, `FindAllTagNames` — `proto/ref.proto`, `internal/gitaly/service/ref/` |
-| Tree | `CommitService.GetTreeEntries` — `proto/commit.proto`, `internal/gitaly/service/commit/get_tree_entries.go` |
+| Refs/default branch | `RefService.FindDefaultBranchName`, `FindLocalBranches`, `FindAllTags` — `proto/ref.proto`, `internal/gitaly/service/ref/`; Forteria использует commit DTO из branch/tag responses |
+| Tree и file resolution | `CommitService.GetTreeEntries`, `CommitService.TreeEntry` — `proto/commit.proto`, `internal/gitaly/service/commit/get_tree_entries.go`, `tree_entry.go`; file lookup читает максимум 1 байт для metadata, затем открывает blob stream |
 | Blobs | `BlobService.GetBlob` — `proto/blob.proto`, `internal/gitaly/service/blob/get_blob.go` |
 | Commits | `CommitService.ListCommits`, `FindCommit` — `proto/commit.proto`, `internal/gitaly/service/commit/list_commits.go`, `find_commit.go` |
 | Smart HTTP refs | `SmartHTTPService.InfoRefsUploadPack`, `InfoRefsReceivePack` — `proto/smarthttp.proto` |
 | Upload-pack | `PostUploadPackWithSidechannel` — `proto/smarthttp.proto`, `internal/gitaly/service/smarthttp/upload_pack.go`; pack data идёт через sidechannel |
 | Receive-pack | `PostReceivePack` client/server streams — `proto/smarthttp.proto`, `internal/gitaly/service/smarthttp/receive_pack.go` |
 | Push fields | Первое `PostReceivePackRequest`: `repository`, `gl_id`, `gl_repository`, `gl_username`, `git_protocol`, `git_config_options`; последующие сообщения содержат `data` — `proto/smarthttp.proto` |
+
+Поведение границ реализации: `RepositoryExists` возвращает `exists=false` для missing/invalid repository (`internal/gitaly/service/repository/repository_exists.go`); `FindCommit` допускает empty response (`proto/commit.proto`, `internal/gitaly/service/commit/find_commit.go`); default branch читается из HEAD (`internal/gitaly/service/ref/find_default_branch_name.go`). `GetTreeEntries` отклоняет empty path (`internal/gitaly/service/commit/get_tree_entries.go`), а root обозначается `.` и нормализуется сервером; GitLab подставляет `.` для blank path в `lib/gitlab/gitaly_client/commit_service.rb` из GitLab tag `v19.6.3-ee`. Пустой repository даёт пустые collections, missing ref/path/SHA — 404. Pre-authorization разделяет 401/403/404 по GitLab controller contract. Go lifecycle использует 20-second RPC deadline, read/stream handlers — request context; Workhorse передаёт client cancellation в SmartHTTP handlers (`workhorse/internal/git/git-http.go`, `info-refs.go`, `upload-pack.go`, `receive-pack.go`). Raw blob завершается при client disconnect без pack/blob buffering.
 
 ## Workhorse authorization и metadata
 
@@ -61,7 +66,8 @@
 ## Gitaly hooks и application internal API
 
 - Gitaly `[gitlab]` config содержит `url` и `secret_file`; внутренний API вызывается по `/api/v4/internal/*`: `gitaly/config.toml.example`, `internal/gitaly/service/hook/pre_receive.go`, `post_receive.go`.
-- `/api/v4/internal/allowed` выполняет повторную проверку изменений; `/pre_receive`, `/post_receive` — callbacks. Request/response и Rails-реализация: `lib/api/internal/base.rb` (namespace `internal`), вызовы — `gitaly/internal/gitaly/service/hook/`.
+- Точные HTTP DTO: `allowedRequest`, `allowedResponse`, `preReceiveResponse`, `postReceiveResponse` — `internal/gitlab/http_client.go`; поля actor — `internal/gitlab/client.go`; JWT issuer/TTL/header — `internal/gitlab/client/gitlabnet.go`.
+- `/api/v4/internal/allowed` выполняет повторную проверку изменений; `/pre_receive`, `/post_receive` — callbacks. Rails-контракт: `lib/api/internal/base.rb` (namespace `internal`). Для upload-pack callbacks не требуются; receive-pack использует все три.
 - Аутентификация Gitaly callbacks — `Gitlab-Shell-Api-Request`, проверка `Gitlab::Shell.verify_api_request`: `lib/gitlab/shell.rb`, `lib/api/helpers.rb`.
 - Для HTTP pre-authorization используется GitLab controller contract `app/controllers/repositories/git_http_controller.rb` и request spec `spec/requests/repositories/git_http_controller_spec.rb`; Workhorse вызывает исходный Git URL, а не придуманный standalone endpoint.
 - В integration spike обязательно проверить полный request JSON каждого callback и минимальный Forteria response по этим source/spec. Эндпоинты на этапе 0 не публикуются.
@@ -76,11 +82,11 @@
 | Проекты | `lib/api/projects.rb`, `lib/api/entities/project.rb`, `doc/api/projects.md` |
 | Members/roles | `lib/api/members.rb`, `lib/api/group_members.rb`, `lib/api/project_members.rb`, `doc/api/members.md` |
 | Branches/tags | `lib/api/branches.rb`, `lib/api/tags.rb`, `doc/api/branches.md`, `doc/api/tags.md` |
-| Tree/files | `lib/api/repositories.rb`, `lib/api/repository_files.rb`, `doc/api/repositories.md`, `doc/api/repository_files.md` |
+| Tree/files | `lib/api/repositories.rb`, `lib/api/files.rb`, `lib/api/entities/tree_object.rb`, `doc/api/repositories.md`, `doc/api/repository_files.md` |
 | Commits | `lib/api/commits.rb`, `doc/api/commits.md` |
 | Version/health | `lib/api/version.rb`, `lib/api/metadata.rb`; Forteria technical `/health/*` документируется отдельно |
 
-На этапе 0 все эти API имеют статус planned. DTO, pagination, errors и permissions будут сверяться по каждому файлу при реализации; полная API v4 совместимость не заявляется.
+На этапе 1 реализованы перечисленные в `docs/COMPATIBILITY.md` repository read endpoints и Git HTTP/internal flows. Остальные API имеют статус planned. DTO, pagination, errors и permissions сверены по каждому реализованному файлу; полная API v4 совместимость не заявляется.
 
 ## Visual source map
 

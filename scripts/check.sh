@@ -3,7 +3,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export GOPROXY="https://proxy.golang.org,direct"
 cd "$ROOT"
-gofmt -w cmd internal
+unformatted="$(gofmt -l cmd internal)"
+if [[ -n "$unformatted" ]]; then
+  printf 'Unformatted Go files:\n%s\nRun: gofmt -w cmd internal\n' "$unformatted" >&2
+  exit 1
+fi
 go test ./...
 go vet ./...
 npm --prefix web ci

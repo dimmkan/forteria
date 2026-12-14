@@ -1,18 +1,79 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+
+async function expectBrandAssets(page: Page) {
+  const manifestResponse = await page.request.get("/manifest.webmanifest");
+  expect(manifestResponse.status()).toBe(200);
+  expect(manifestResponse.headers()["content-type"]).toContain(
+    "application/manifest+json",
+  );
+  const manifest = await manifestResponse.json();
+  expect(manifest.name).toBe("Forteria");
+  expect(manifest.short_name).toBe("Forteria");
+  expect(manifest.theme_color).toBe("#040c18");
+  expect(manifest.icons.map((icon: { src: string }) => icon.src)).toEqual([
+    "/icon-192.png",
+    "/icon-512.png",
+    "/icon-maskable-512.png",
+  ]);
+  for (const [url, size] of [
+    ["/favicon-16.png", 16],
+    ["/favicon-32.png", 32],
+    ["/favicon-48.png", 48],
+    ["/apple-touch-icon.png", 180],
+    ["/icon-192.png", 192],
+    ["/icon-512.png", 512],
+    ["/icon-maskable-512.png", 512],
+  ] as const) {
+    const response = await page.request.get(url);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("image/png");
+    const body = await response.body();
+    expect(body.subarray(1, 4).toString()).toBe("PNG");
+    expect(body.readUInt32BE(16)).toBe(size);
+    expect(body.readUInt32BE(20)).toBe(size);
+  }
+  const ico = await page.request.get("/favicon.ico");
+  expect(ico.status()).toBe(200);
+  expect(ico.headers()["content-type"]).toMatch(
+    /image\/(x-icon|vnd.microsoft.icon)/,
+  );
+  const icoBody = await ico.body();
+  expect(icoBody.readUInt16LE(4)).toBe(3);
+  expect(icoBody[6]).toBe(16);
+  expect(icoBody[22]).toBe(32);
+  expect(icoBody[38]).toBe(48);
+  const svg = await page.request.get("/favicon.svg");
+  expect(svg.status()).toBe(200);
+  expect(svg.headers()["content-type"]).toContain("image/svg+xml");
+}
 
 for (const width of [1440, 375]) {
   test(`design foundation at ${width}px`, async ({ page }) => {
+    test.skip(
+      Boolean(process.env.FORTERIA_BASE_URL),
+      "development-only preview",
+    );
     const errors: string[] = [];
+    const failedResponses: string[] = [];
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text());
     });
     page.on("pageerror", (error) => errors.push(error.message));
+    page.on("response", (response) => {
+      if (response.status() >= 400)
+        failedResponses.push(`${response.status()} ${response.url()}`);
+    });
     await page.setViewportSize({ width, height: 1000 });
     await page.goto("/design-preview");
     await expect(
       page.getByRole("heading", { name: "Основа визуальной системы" }),
     ).toBeVisible();
+    const lockup = page.getByRole("img", { name: "Forteria", exact: true });
+    await expect(lockup).toBeVisible();
+    expect(
+      await lockup.evaluate((image: HTMLImageElement) => image.naturalWidth),
+    ).toBeGreaterThan(0);
     await page.getByRole("button", { name: "Обычная", exact: true }).click();
     await expect(page.getByText("Проверенных взаимодействий: 1")).toBeVisible();
     await page.getByLabel("Название", { exact: true }).fill("Forteria");
@@ -26,14 +87,56 @@ for (const width of [1440, 375]) {
       page.getByRole("button", { name: "Сохранение", exact: true }),
     ).toBeDisabled();
     await page.keyboard.press("Tab");
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth,
-    );
-    expect(overflow).toBe(false);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      ),
+    ).toBe(false);
+    await expectBrandAssets(page);
     expect(errors).toEqual([]);
+    expect(failedResponses).toEqual([]);
     await mkdir("../docs/screenshots", { recursive: true });
     await page.screenshot({
       path: `../docs/screenshots/design-preview-${width}.png`,
+      fullPage: true,
+    });
+  });
+
+  test(`home brand and assets at ${width}px`, async ({ page }) => {
+    const errors: string[] = [];
+    const failedResponses: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("response", (response) => {
+      if (response.status() >= 400)
+        failedResponses.push(`${response.status()} ${response.url()}`);
+    });
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Forteria" })).toBeVisible();
+    const logo = page.locator('img[src="/logo.svg"]');
+    await expect(logo).toBeVisible();
+    expect(
+      await logo.evaluate((image: HTMLImageElement) => image.naturalWidth),
+    ).toBeGreaterThan(0);
+    const lockup = page.getByRole("img", { name: "Forteria", exact: true });
+    await expect(lockup).toBeVisible();
+    expect(
+      await lockup.evaluate((image: HTMLImageElement) => image.naturalWidth),
+    ).toBeGreaterThan(0);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      ),
+    ).toBe(false);
+    await expectBrandAssets(page);
+    expect(errors).toEqual([]);
+    expect(failedResponses).toEqual([]);
+    await mkdir("../docs/screenshots", { recursive: true });
+    await page.screenshot({
+      path: `../docs/screenshots/home-${width}.png`,
       fullPage: true,
     });
   });

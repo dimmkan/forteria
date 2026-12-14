@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">Forteria</title>
+  <path d="M14 4H56L51 17H29V29H47L43 41H29V51L14 59Z" fill="none" stroke="#007c9c" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M20 52V38C20 33 24 29 29 29H32V21C32 15 37 11 43 11H48M32 29H43" fill="none" stroke="#007c9c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="20" cy="52" r="4" fill="#007c9c"/>
+  <circle cx="48" cy="11" r="4" fill="#007c9c"/>
+  <path d="M32 29H43" stroke="#b65300" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="32" cy="29" r="5" fill="#b65300"/>
+  <circle cx="43" cy="29" r="4" fill="#b65300"/>
+</svg>

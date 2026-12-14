@@ -1,0 +1,427 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export MSYS_NO_PATHCONV=1
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+IMAGE="${FORTERIA_IMAGE:-forteria:0.2.0}"
+PORT="${FORTERIA_PORT:-18080}"
+RUN_ID="${FORTERIA_E2E_RUN_ID:-$(date +%s)-$$}"
+NAME="${FORTERIA_CONTAINER:-forteria-stage1-$RUN_ID}"
+CONFIG_VOLUME="${FORTERIA_CONFIG_VOLUME:-forteria-stage1-config-$RUN_ID}"
+DATA_VOLUME="${FORTERIA_DATA_VOLUME:-forteria-stage1-data-$RUN_ID}"
+BASE="http://127.0.0.1:$PORT"
+DOCKER=(docker)
+if [[ -n "${DOCKER_CONTEXT:-}" ]]; then
+  DOCKER+=(--context "$DOCKER_CONTEXT")
+fi
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/forteria-stage1.XXXXXXXX")"
+if pwd -W > /dev/null 2>&1; then
+  TMP="$(cd "$TMP" && pwd -W)"
+fi
+PATTERNS="$TMP/token-patterns"
+ASKPASS_NATIVE="$TMP"
+if pwd -W > /dev/null 2>&1; then
+  ASKPASS_NATIVE="$(cd "$TMP" && pwd -W)"
+fi
+ASKPASS="$ASKPASS_NATIVE/git-askpass"
+DENY_ASKPASS="$ASKPASS_NATIVE/git-deny"
+chmod 700 "$TMP"
+touch "$PATTERNS"
+chmod 600 "$PATTERNS"
+cat > "$ASKPASS" <<'ASKPASS'
+#!/usr/bin/env bash
+case "$1" in
+  *Username*) printf '%s\n' "${FORTERIA_GIT_USERNAME:?}" ;;
+  *Password*) printf '%s\n' "${FORTERIA_TEST_PAT:?}" ;;
+  *) exit 1 ;;
+esac
+ASKPASS
+cat > "$DENY_ASKPASS" <<'DENY'
+#!/usr/bin/env bash
+exit 1
+DENY
+chmod 700 "$ASKPASS" "$DENY_ASKPASS"
+export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS="$ASKPASS"
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0=
+curl() {
+  command curl --disable "$@"
+}
+trap 'rm -rf "$TMP"' EXIT
+
+fail() {
+  printf 'FAIL: %s\n' "$1" >&2
+  exit 1
+}
+
+pass() {
+  printf 'PASS: %s\n' "$1"
+}
+
+json_number() {
+  sed -n "s/.*\"$1\": \([0-9][0-9]*\).*/\1/p" | head -n 1
+}
+
+json_string() {
+  sed -n "s/.*\"$1\": \"\([^\"]*\)\".*/\1/p" | head -n 1
+}
+
+ctl() {
+  "${DOCKER[@]}" exec "$NAME" forteriactl "$@"
+}
+
+create_project() {
+  local output
+  output="$(ctl project create --owner "$1" --path "$2" --name "$2" --visibility "$3")"
+  PROJECT_ID="$(printf '%s' "$output" | json_number id)"
+  PROJECT_PATH="$(printf '%s' "$output" | json_string relative_path)"
+  PROJECT_STATE="$(printf '%s' "$output" | json_string repository_state)"
+  [[ -n "$PROJECT_ID" && "$PROJECT_STATE" == "${4:-ready}" ]] || fail "create project $2"
+}
+
+create_pat() {
+  local output
+  output="$(ctl pat create --user "$1" --name "$2" --scopes "$3" --expires-at "$4")"
+  PAT_ID="$(printf '%s' "$output" | json_number id)"
+  PAT_SECRET="$(printf '%s' "$output" | json_string token)"
+  [[ -n "$PAT_ID" && "$PAT_SECRET" == forteria_pat_* ]] || fail "create PAT $2"
+  printf '%s\n' "$PAT_SECRET" >> "$PATTERNS"
+}
+
+use_pat() {
+  export FORTERIA_GIT_USERNAME="$1" FORTERIA_TEST_PAT="$2"
+}
+
+anonymous_git() {
+  GIT_ASKPASS="$DENY_ASKPASS" git -c credential.helper= "$@"
+}
+
+api_get() {
+  local token="$1" url="$2" output="$3"
+  printf 'header = "PRIVATE-TOKEN: %s"\n' "$token" |
+    curl --silent --show-error --fail --config - --dump-header "$output.headers" --output "$output" "$BASE$url"
+}
+
+api_status() {
+  local token="$1" url="$2" output="$3"
+  printf 'header = "PRIVATE-TOKEN: %s"\n' "$token" |
+    curl --silent --show-error --config - --output "$output" --write-out '%{http_code}' "$BASE$url"
+}
+
+http_status() {
+  local username="$1" token="$2" url="$3"
+  printf 'user = "%s:%s"\n' "$username" "$token" |
+    curl --silent --output "$TMP/http-null" --write-out '%{http_code}' --config - "$BASE$url"
+}
+
+anonymous_status() {
+  curl --silent --output "$TMP/http-null" --write-out '%{http_code}' "$BASE$1"
+}
+
+wait_ready() {
+  local attempts=0
+  until curl --silent --fail "$BASE/health/ready" > "$TMP/ready.json"; do
+    attempts=$((attempts + 1))
+    [[ "$attempts" -lt 120 ]] || fail "readiness timeout"
+    sleep 2
+  done
+  attempts=0
+  until [[ "$("${DOCKER[@]}" inspect --format '{{.State.Health.Status}}' "$NAME")" == "healthy" ]]; do
+    attempts=$((attempts + 1))
+    [[ "$attempts" -lt 60 ]] || fail "Docker healthcheck timeout"
+    sleep 2
+  done
+}
+
+wait_state() {
+  local id="$1" expected="$2" output state attempts=0
+  while true; do
+    output="$(ctl project get --id "$id")"
+    state="$(printf '%s' "$output" | json_string repository_state)"
+    [[ "$state" == "$expected" ]] && return 0
+    attempts=$((attempts + 1))
+    [[ "$attempts" -lt 60 ]] || fail "project $id did not reach $expected"
+    sleep 1
+  done
+}
+
+expect_git_failure() {
+  local description="$1"
+  shift
+  if "$@" > "$TMP/expected-failure.log" 2>&1; then
+    fail "$description unexpectedly succeeded"
+  fi
+  pass "$description"
+}
+
+assert_project_content() {
+  local directory="$1" expected_sha="$2"
+  [[ "$(git -C "$directory" rev-parse HEAD)" == "$expected_sha" ]] || fail "SHA mismatch in $directory"
+  grep -q 'Forteria stage 1' "$directory/README.md" || fail "README mismatch"
+  grep -q 'nested-content' "$directory/docs/nested/file.txt" || fail "nested file mismatch"
+  grep -q 'second-clone-change' "$directory/docs/nested/file.txt" || fail "second clone change missing"
+}
+
+printf 'Stage 1 container: %s\n' "$NAME"
+"${DOCKER[@]}" run -d --name "$NAME" \
+  --publish "127.0.0.1:$PORT:8080" \
+  --volume "$CONFIG_VOLUME:/etc/forteria" \
+  --volume "$DATA_VOLUME:/var/lib/forteria" \
+  --stop-timeout 45 "$IMAGE" > "$TMP/container-id"
+wait_ready
+[[ "$("${DOCKER[@]}" inspect --format '{{.State.Health.Status}}' "$NAME")" == "healthy" ]] || fail "Docker healthcheck"
+pass "all-in-one startup and health/readiness"
+
+ctl user create --username alice > "$TMP/user-a.json"
+ctl user create --username bob > "$TMP/user-b.json"
+create_project alice stage1-private private
+PRIVATE_ID="$PROJECT_ID"
+create_pat alice stage1-rw read_repository,write_repository 2027-12-31T23:59:59Z
+RW_ID="$PAT_ID"
+RW_SECRET="$PAT_SECRET"
+use_pat alice "$RW_SECRET"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree" "$TMP/tree-empty-root.json"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree?path=" "$TMP/tree-empty-root-path.json"
+[[ "$(tr -d '\r\n' < "$TMP/tree-empty-root.json")" == "[]" ]] || fail "empty repository root is not empty"
+[[ "$(tr -d '\r\n' < "$TMP/tree-empty-root-path.json")" == "[]" ]] || fail "empty repository root with empty path is not empty"
+[[ "$(api_status "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree?ref=main" "$TMP/tree-empty-missing-ref.json")" == "404" ]] || fail "empty repository explicit missing ref"
+printf 'EMPTY_ROOT_HTTP=200\n'
+cat "$TMP/tree-empty-root.json"
+printf 'EMPTY_ROOT_EXPLICIT_MISSING_REF_HTTP=404\n'
+cat "$TMP/tree-empty-missing-ref.json"
+pass "empty repository root and explicit missing ref"
+git -c credential.helper= clone "$BASE/alice/stage1-private.git" "$TMP/first" > "$TMP/clone-empty.log" 2>&1
+pass "empty private clone with PAT"
+
+git -C "$TMP/first" config user.name 'Stage One'
+git -C "$TMP/first" config user.email 'stage1@example.invalid'
+git -C "$TMP/first" checkout -B main
+printf 'Forteria stage 1\n' > "$TMP/first/README.md"
+mkdir -p "$TMP/first/docs/nested" "$TMP/first/docs/пример"
+printf 'nested-content\n' > "$TMP/first/docs/nested/file.txt"
+printf 'unicode-content\n' > "$TMP/first/docs/пример/файл.txt"
+git -C "$TMP/first" add README.md docs
+git -C "$TMP/first" commit -m 'Initial stage 1 commit' > "$TMP/commit-initial.log"
+git -C "$TMP/first" push -u origin main > "$TMP/push-main.log" 2>&1
+FIRST_SHA="$(git -C "$TMP/first" rev-parse HEAD)"
+git -C "$TMP/first" checkout -b feature/stage-one
+printf 'feature-content\n' > "$TMP/first/feature.txt"
+git -C "$TMP/first" add feature.txt
+git -C "$TMP/first" commit -m 'Feature branch commit' > "$TMP/commit-feature.log"
+git -C "$TMP/first" push -u origin feature/stage-one > "$TMP/push-feature.log" 2>&1
+FEATURE_SHA="$(git -C "$TMP/first" rev-parse HEAD)"
+git -C "$TMP/first" tag -a v1.0.0 -m 'Stage 1 tag' "$FIRST_SHA"
+git -C "$TMP/first" push origin v1.0.0 > "$TMP/push-tag.log" 2>&1
+git -C "$TMP/first" checkout main
+git -C "$TMP/first" fetch --tags origin
+git -C "$TMP/first" pull --ff-only origin main
+pass "push main/feature/tag, fetch and pull"
+
+git -c credential.helper= clone "$BASE/alice/stage1-private.git" "$TMP/second" > "$TMP/clone-second.log" 2>&1
+[[ "$(git -C "$TMP/second" rev-parse HEAD)" == "$FIRST_SHA" ]] || fail "second clone SHA"
+cmp "$TMP/first/README.md" "$TMP/second/README.md"
+cmp "$TMP/first/docs/nested/file.txt" "$TMP/second/docs/nested/file.txt"
+[[ "$(git -C "$TMP/second" rev-parse origin/feature/stage-one)" == "$FEATURE_SHA" ]] || fail "feature branch mismatch"
+[[ "$(git -C "$TMP/second" rev-list -n 1 v1.0.0)" == "$FIRST_SHA" ]] || fail "tag mismatch"
+git -C "$TMP/second" config user.name 'Stage Two'
+git -C "$TMP/second" config user.email 'stage2@example.invalid'
+printf 'second-clone-change\n' >> "$TMP/second/docs/nested/file.txt"
+git -C "$TMP/second" add docs/nested/file.txt
+git -C "$TMP/second" commit -m 'Second clone commit' > "$TMP/commit-second.log"
+git -C "$TMP/second" push origin main > "$TMP/push-second.log" 2>&1
+SECOND_SHA="$(git -C "$TMP/second" rev-parse HEAD)"
+git -C "$TMP/first" pull --ff-only origin main
+[[ "$(git -C "$TMP/first" rev-parse HEAD)" == "$SECOND_SHA" ]] || fail "pull second clone commit"
+assert_project_content "$TMP/first" "$SECOND_SHA"
+pass "independent clone and bidirectional commits"
+
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/branches?per_page=100" "$TMP/branches.json"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tags?per_page=100" "$TMP/tags.json"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree" "$TMP/tree-root.json"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree?path=" "$TMP/tree-root-empty-path.json"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree?ref=main" "$TMP/tree-root-ref.json"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree?ref=main&recursive=true" "$TMP/tree-root-recursive.json"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree?ref=main&path=docs&per_page=100" "$TMP/tree-docs.json"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree?ref=main&path=docs/nested&per_page=100" "$TMP/tree.json"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree?ref=main&path=docs%2Fnested" "$TMP/tree-encoded.json"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree?ref=main&path=docs%2F%D0%BF%D1%80%D0%B8%D0%BC%D0%B5%D1%80" "$TMP/tree-unicode.json"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree?ref=main&page=1&per_page=1" "$TMP/tree-root-page-one.json"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree?ref=main&page=2&per_page=1" "$TMP/tree-root-page-two.json"
+NEXT_TOKEN="$(sed -n 's/^[Xx]-[Nn]ext-[Pp]age-[Tt]oken: \([^[:space:]]*\).*/\1/p' "$TMP/tree-root-page-one.json.headers" | head -n 1)"
+[[ -n "$NEXT_TOKEN" ]] || fail "root keyset pagination token missing"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree?ref=main&per_page=1&page_token=$NEXT_TOKEN" "$TMP/tree-root-keyset-page-two.json"
+[[ "$(api_status "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree?ref=main&path=missing" "$TMP/tree-missing-path.json")" == "404" ]] || fail "missing tree path"
+[[ "$(api_status "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree?ref=missing" "$TMP/tree-missing-ref.json")" == "404" ]] || fail "missing tree ref"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/files/docs%2Fnested%2Ffile.txt/raw?ref=main" "$TMP/raw.txt"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/commits?ref_name=main&per_page=100" "$TMP/commits.json"
+api_get "$RW_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/commits/$SECOND_SHA" "$TMP/commit.json"
+grep -q 'feature/stage-one' "$TMP/branches.json"
+grep -q '"default":true' "$TMP/branches.json"
+grep -q 'v1.0.0' "$TMP/tags.json"
+for root_tree in "$TMP/tree-root.json" "$TMP/tree-root-empty-path.json" "$TMP/tree-root-ref.json"; do
+  grep -Fq '"path":"README.md"' "$root_tree" || fail "root README missing"
+  grep -Fq '"path":"docs"' "$root_tree" || fail "root docs missing"
+done
+grep -Fq '"path":"docs/nested/file.txt"' "$TMP/tree-root-recursive.json" || fail "recursive root nested file missing"
+grep -Fq '"path":"docs/пример/файл.txt"' "$TMP/tree-root-recursive.json" || fail "recursive root Unicode file missing"
+grep -Fq '"path":"docs/nested"' "$TMP/tree-docs.json" || fail "docs tree missing"
+grep -Fq 'file.txt' "$TMP/tree.json"
+grep -Fq '"path":"docs/nested/file.txt"' "$TMP/tree-encoded.json" || fail "encoded nested tree missing"
+grep -Fq '"path":"docs/пример/файл.txt"' "$TMP/tree-unicode.json" || fail "Unicode nested tree missing"
+grep -Fq '"path":"docs"' "$TMP/tree-root-page-one.json" || fail "root legacy first page"
+grep -Fq '"path":"README.md"' "$TMP/tree-root-page-two.json" || fail "root legacy second page"
+grep -Fq '"path":"README.md"' "$TMP/tree-root-keyset-page-two.json" || fail "root keyset second page"
+grep -q 'second-clone-change' "$TMP/raw.txt"
+grep -q "$SECOND_SHA" "$TMP/commits.json"
+grep -q 'Second clone commit' "$TMP/commit.json"
+printf 'ROOT_TREE_OMITTED_HTTP=200\n'
+cat "$TMP/tree-root.json"
+printf 'ROOT_TREE_EXPLICIT_REF_HTTP=200\n'
+cat "$TMP/tree-root-ref.json"
+printf 'ROOT_TREE_RECURSIVE_HTTP=200\n'
+cat "$TMP/tree-root-recursive.json"
+printf 'MISSING_PATH_HTTP=404\n'
+cat "$TMP/tree-missing-path.json"
+printf 'MISSING_REF_HTTP=404\n'
+cat "$TMP/tree-missing-ref.json"
+pass "root/nested/encoded/Unicode/paginated tree and branches/tags/raw/commits API"
+
+create_project alice disposable private
+DISPOSABLE_ID="$PROJECT_ID"
+DISPOSABLE_PATH="$PROJECT_PATH"
+create_project alice disposable private
+[[ "$PROJECT_ID" == "$DISPOSABLE_ID" && "$PROJECT_PATH" == "$DISPOSABLE_PATH" ]] || fail "idempotent create changed identity"
+ctl project delete --id "$DISPOSABLE_ID" > "$TMP/delete-one.json"
+ctl project delete --id "$DISPOSABLE_ID" > "$TMP/delete-two.json"
+wait_state "$DISPOSABLE_ID" deleted
+create_project alice disposable private deleted
+[[ "$PROJECT_PATH" == "$DISPOSABLE_PATH" && "$PROJECT_STATE" == "deleted" ]] || fail "deleted path was recreated"
+pass "idempotent create/delete and immutable tombstone"
+
+create_project alice recovery-create private
+RECOVERY_CREATE_ID="$PROJECT_ID"
+"${DOCKER[@]}" exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -v ON_ERROR_STOP=1 \
+  -c "UPDATE repositories SET state='creating', operation_kind='create', operation_id=md5(random()::text)||md5(random()::text), operation_started_at=now() WHERE project_id=$RECOVERY_CREATE_ID" > /dev/null
+create_project alice recovery-delete private
+RECOVERY_DELETE_ID="$PROJECT_ID"
+"${DOCKER[@]}" exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -v ON_ERROR_STOP=1 \
+  -c "UPDATE repositories SET state='deleting', operation_kind='delete', operation_id=md5(random()::text)||md5(random()::text), operation_started_at=now() WHERE project_id=$RECOVERY_DELETE_ID" > /dev/null
+"${DOCKER[@]}" stop --time 45 "$NAME" > /dev/null
+"${DOCKER[@]}" start "$NAME" > /dev/null
+wait_ready
+wait_state "$RECOVERY_CREATE_ID" ready
+wait_state "$RECOVERY_DELETE_ID" deleted
+pass "restart reconciliation for creating/deleting"
+
+use_pat alice "$RW_SECRET"
+git -C "$TMP/second" fetch --tags origin
+git -c credential.helper= clone "$BASE/alice/stage1-private.git" "$TMP/after-restart" > "$TMP/clone-restart.log" 2>&1
+assert_project_content "$TMP/after-restart" "$SECOND_SHA"
+pass "graceful restart persistence"
+
+"${DOCKER[@]}" stop --time 45 "$NAME" > /dev/null
+"${DOCKER[@]}" rm "$NAME" > /dev/null
+"${DOCKER[@]}" run -d --name "$NAME" \
+  --publish "127.0.0.1:$PORT:8080" \
+  --volume "$CONFIG_VOLUME:/etc/forteria" \
+  --volume "$DATA_VOLUME:/var/lib/forteria" \
+  --stop-timeout 45 "$IMAGE" > "$TMP/recreated-container-id"
+wait_ready
+git -c credential.helper= clone "$BASE/alice/stage1-private.git" "$TMP/after-recreate" > "$TMP/clone-recreate.log" 2>&1
+assert_project_content "$TMP/after-recreate" "$SECOND_SHA"
+pass "container recreate on same named volumes"
+
+WORKHORSE_BEFORE="$("${DOCKER[@]}" exec "$NAME" pgrep -f '^gitlab-workhorse ')"
+"${DOCKER[@]}" exec "$NAME" pkill -TERM -f '^gitlab-workhorse '
+wait_ready
+WORKHORSE_AFTER="$("${DOCKER[@]}" exec "$NAME" pgrep -f '^gitlab-workhorse ')"
+[[ -n "$WORKHORSE_BEFORE" && -n "$WORKHORSE_AFTER" && "$WORKHORSE_BEFORE" != "$WORKHORSE_AFTER" ]] || fail "Workhorse did not restart"
+use_pat alice "$RW_SECRET"
+git -c credential.helper= ls-remote "$BASE/alice/stage1-private.git" > "$TMP/ls-remote-workhorse-restart.log" 2>&1
+pass "Workhorse crash/restart and real Git request"
+
+create_pat alice stage1-read read_repository 2027-12-31T23:59:59Z
+READ_SECRET="$PAT_SECRET"
+use_pat alice "$READ_SECRET"
+git -c credential.helper= clone "$BASE/alice/stage1-private.git" "$TMP/readonly" > "$TMP/clone-readonly.log" 2>&1
+git -C "$TMP/readonly" fetch origin
+git -C "$TMP/readonly" config user.name 'Read Only'
+git -C "$TMP/readonly" config user.email 'readonly@example.invalid'
+printf 'read-only-must-not-push\n' > "$TMP/readonly/denied.txt"
+git -C "$TMP/readonly" add denied.txt
+git -C "$TMP/readonly" commit -m 'Denied read only push' > "$TMP/commit-readonly.log"
+expect_git_failure "read-only PAT cannot push" git -C "$TMP/readonly" push origin main
+pass "read-only PAT clone/fetch"
+
+create_pat bob stage1-bob read_repository,write_repository 2027-12-31T23:59:59Z
+BOB_SECRET="$PAT_SECRET"
+use_pat bob "$BOB_SECRET"
+expect_git_failure "user B cannot read private project" git -c credential.helper= ls-remote "$BASE/alice/stage1-private.git"
+expect_git_failure "user B cannot push private project" git -C "$TMP/readonly" push "$BASE/alice/stage1-private.git" main
+pass "checking private API authorization"
+[[ "$(api_status "$BOB_SECRET" "/api/v4/projects/$PRIVATE_ID/repository/tree" "$TMP/tree-unauthorized.json")" == "404" ]] || fail "private API authorization hiding"
+[[ "$(anonymous_status "/api/v4/projects/$PRIVATE_ID/repository/tree")" == "404" ]] || fail "anonymous private API authorization hiding"
+grep -Fq '404 Project Not Found' "$TMP/tree-unauthorized.json" || fail "private tree response reveals repository object"
+pass "private API authorization hidden as 404"
+
+create_pat alice stage1-revoked read_repository,write_repository 2027-12-31T23:59:59Z
+REVOKED_ID="$PAT_ID"
+REVOKED_SECRET="$PAT_SECRET"
+ctl pat revoke --user alice --id "$REVOKED_ID"
+use_pat alice "$REVOKED_SECRET"
+expect_git_failure "revoked PAT rejected" git -c credential.helper= ls-remote "$BASE/alice/stage1-private.git"
+
+create_pat alice stage1-expired read_repository,write_repository 2000-01-01T00:00:00Z
+EXPIRED_SECRET="$PAT_SECRET"
+use_pat alice "$EXPIRED_SECRET"
+expect_git_failure "expired PAT rejected" git -c credential.helper= ls-remote "$BASE/alice/stage1-private.git"
+
+use_pat alice definitely-invalid
+expect_git_failure "invalid PAT rejected" git -c credential.helper= ls-remote "$BASE/alice/stage1-private.git"
+use_pat nobody "$RW_SECRET"
+expect_git_failure "wrong username rejected" git -c credential.helper= ls-remote "$BASE/alice/stage1-private.git"
+anonymous_git -c credential.helper= ls-remote "$BASE/alice/stage1-private.git" > "$TMP/anonymous-private.log" 2>&1 && fail "anonymous private clone succeeded"
+pass "anonymous private access denied"
+[[ "$(anonymous_status '/alice/stage1-private.git/info/refs?service=git-upload-pack')" == "401" ]] || fail "missing credentials status"
+[[ "$(http_status alice definitely-invalid '/alice/stage1-private.git/info/refs?service=git-upload-pack')" == "401" ]] || fail "invalid credentials status"
+[[ "$(anonymous_status '/alice/missing.git/info/refs?service=git-upload-pack')" == "401" ]] || fail "missing repository status"
+[[ "$(anonymous_status '/api/v4/internal/allowed')" == "404" ]] || fail "internal endpoint exposed"
+[[ "$("${DOCKER[@]}" exec "$NAME" curl --silent --output /dev/null --write-out '%{http_code}' -X POST http://127.0.0.1:8081/api/v4/internal/allowed)" == "404" ]] || fail "internal callback accepted without Gitaly authentication"
+[[ "$("${DOCKER[@]}" exec "$NAME" curl --silent --output /dev/null --write-out '%{http_code}' 'http://127.0.0.1:8081/alice/stage1-private.git/info/refs?service=git-upload-pack')" == "404" ]] || fail "Git pre-authorization accepted without Workhorse authentication"
+[[ "$("${DOCKER[@]}" port "$NAME")" != *"8081/tcp"* ]] || fail "Go internal port published"
+pass "service-to-service authentication and loopback-only internal API"
+for malformed in '/alice/../stage1-private.git/info/refs?service=git-upload-pack' '/alice%2Fbob/stage1-private.git/info/refs?service=git-upload-pack' '/@forteria/other.git/info/refs?service=git-upload-pack'; do
+  code="$(anonymous_status "$malformed")"
+  [[ "$code" != "200" && "$code" != "500" ]] || fail "malformed path status $code"
+done
+pass "401/404 matrix, traversal and internal route checks"
+
+create_project alice stage1-public public
+PUBLIC_ID="$PROJECT_ID"
+anonymous_git -c credential.helper= clone "$BASE/alice/stage1-public.git" "$TMP/public" > "$TMP/clone-public.log" 2>&1
+git -C "$TMP/public" config user.name 'Anonymous'
+git -C "$TMP/public" config user.email 'anonymous@example.invalid'
+git -C "$TMP/public" checkout -B main
+printf 'anonymous-denied\n' > "$TMP/public/denied.txt"
+git -C "$TMP/public" add denied.txt
+git -C "$TMP/public" commit -m 'Anonymous denied' > "$TMP/commit-public.log"
+expect_git_failure "public anonymous push denied" anonymous_git -c credential.helper= -C "$TMP/public" push origin main
+pass "public anonymous clone"
+
+create_project alice stage1-internal internal
+anonymous_git -c credential.helper= ls-remote "$BASE/alice/stage1-internal.git" > "$TMP/anonymous-internal.log" 2>&1 && fail "anonymous internal clone succeeded"
+use_pat bob "$BOB_SECRET"
+git -c credential.helper= clone "$BASE/alice/stage1-internal.git" "$TMP/internal-bob" > "$TMP/clone-internal.log" 2>&1
+pass "internal project requires authentication"
+
+use_pat alice "$RW_SECRET"
+curl --silent --max-time 0.2 "$BASE/alice/stage1-private.git/info/refs?service=git-upload-pack" > /dev/null 2>&1 || true
+sleep 2
+"${DOCKER[@]}" exec "$NAME" sh -c 'test -z "$(pgrep -x git || true)"' || fail "lingering Git process after disconnect"
+curl --silent --fail "$BASE/health/ready" > /dev/null
+pass "connection abort leaves ready service and no Git process"
+
+if "${DOCKER[@]}" logs "$NAME" 2>&1 | grep -F -q -f "$PATTERNS"; then
+  fail "PAT found in container logs"
+fi
+pass "no PAT in container logs"
+printf 'STAGE1_E2E_RESULT=PASS\nCONTAINER=%s\nCONFIG_VOLUME=%s\nDATA_VOLUME=%s\n' "$NAME" "$CONFIG_VOLUME" "$DATA_VOLUME"

@@ -13,8 +13,11 @@ func validConfig() Config {
 		GitalySocket:        "/run/forteria/gitaly.socket",
 		GitalyTokenFile:     "/etc/forteria/secrets/gitaly_token",
 		WorkhorseHealthSock: "/run/forteria/workhorse-health.socket",
+		WorkhorseSecretFile: "/etc/forteria/secrets/workhorse.secret",
+		ShellSecretFile:     "/etc/forteria/secrets/shell_token",
 		DependencyTimeout:   time.Second,
 		ShutdownTimeout:     time.Second,
+		ReconcileInterval:   time.Second,
 	}
 }
 
@@ -56,6 +59,8 @@ func TestLoadTimeouts(t *testing.T) {
 		"FORTERIA_GITALY_SOCKET":           "/run/gitaly.socket",
 		"FORTERIA_GITALY_TOKEN_FILE":       "/run/token",
 		"FORTERIA_WORKHORSE_HEALTH_SOCKET": "/run/workhorse.socket",
+		"FORTERIA_WORKHORSE_SECRET_FILE":   "/run/workhorse.secret",
+		"FORTERIA_SHELL_SECRET_FILE":       "/run/shell.secret",
 		"FORTERIA_DEPENDENCY_TIMEOUT":      "3s",
 		"FORTERIA_SHUTDOWN_TIMEOUT":        "4s",
 	} {

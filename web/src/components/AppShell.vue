@@ -3,16 +3,15 @@
   <div class="app-shell">
     <header class="app-header">
       <a class="brand" href="/" aria-label="Forteria — главная">
-        <img class="brand-logo" src="/logo.svg" alt="" width="28" height="28" />
         <img
-          class="brand-wordmark"
-          src="/wordmark.svg"
+          class="brand-lockup"
+          src="/brand/forteria-horizontal.svg"
           alt="Forteria"
-          width="112"
-          height="24"
+          width="126"
+          height="28"
         />
       </a>
-      <span class="environment">Этап 0</span>
+      <span class="environment">Этап 1</span>
     </header>
     <main id="main-content" class="app-main" tabindex="-1">
       <slot />
