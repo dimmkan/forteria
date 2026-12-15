@@ -65,7 +65,12 @@ for (const width of [1440, 375]) {
     await expect(
       page.getByRole("heading", { name: "Добро пожаловать, UI Owner" }),
     ).toBeVisible();
+    const csrfRestored = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/auth/csrf") && response.status() === 200,
+    );
     await page.reload();
+    await csrfRestored;
     await expect(page.getByText(`@${owner}`)).toBeAttached();
     await page.goto("/groups/new");
     await page.getByLabel("Название", { exact: true }).fill("UI Group");
