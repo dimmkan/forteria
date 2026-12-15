@@ -21,18 +21,20 @@ const (
 var ErrInvalidCredentials = errors.New("invalid credentials")
 
 type Actor struct {
-	UserID   int64
-	Username string
-	TokenID  int64
-	Scopes   map[string]bool
+	UserID    int64
+	Username  string
+	TokenID   int64
+	SessionID int64
+	Browser   bool
+	Scopes    map[string]bool
 }
 
 func (a *Actor) CanReadRepository() bool {
-	return a != nil && (a.Scopes[ScopeReadRepository] || a.Scopes[ScopeWriteRepository])
+	return a != nil && (a.Browser || a.Scopes[ScopeReadRepository] || a.Scopes[ScopeWriteRepository])
 }
 
 func (a *Actor) CanWriteRepository() bool {
-	return a != nil && a.Scopes[ScopeWriteRepository]
+	return a != nil && (a.Browser || a.Scopes[ScopeWriteRepository])
 }
 
 type Token struct {

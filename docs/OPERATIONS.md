@@ -117,3 +117,34 @@ Restore выполняется на остановленном runtime в зар
 ## Известная регрессия stage 0
 
 Повторный smoke старого `forteria:0.1.0` выявил отсутствие `libiconv.so.2` у bundled Gitaly Git и stale Workhorse health socket после crash-loop. В `0.2.0` добавлены loader registration и очистка socket перед запуском. Также annotated-тег `stage-0` указывает на `79147af`, тогда как technical foundation HEAD — `6b6bc91`; тег и история не изменялись.
+
+
+## Stage 2 browser authentication
+
+Production defaults: `FORTERIA_ENV=production`, `FORTERIA_SIGNUP_ENABLED=false`, `FORTERIA_SECURE_COOKIES=true`, `FORTERIA_SESSION_TTL=168h`. Sign-up остаётся выключен, пока администратор явно не разрешит публичную регистрацию. Для local HTTP development необходимо явно задать:
+
+```bash
+FORTERIA_ENV=development
+FORTERIA_SECURE_COOKIES=false
+FORTERIA_SIGNUP_ENABLED=true
+```
+
+Production отклоняет `FORTERIA_SECURE_COOKIES=false`. HTTPS termination и доверенный proxy должны обеспечивать защищённый browser channel. Session cookie — `forteria_session`, `HttpOnly`, `SameSite=Lax`, `Path=/`; сессии absolute-expire и revocable. Logout — только POST с CSRF. Пароли используют Argon2id `m=65536 KiB`, `t=3`, `p=2`, 16-byte salt и 32-byte key. На локальном Docker Desktop CPU verification занимает порядка десятков миллисекунд; перед production rollout параметры следует повторно откалибровать под целевую CPU/latency budget, не снижая их для устранения таймаутов.
+
+Browser login throttle process-local: пять неудачных попыток по remote address/login блокируют дальнейшие попытки на минуту. Дополнительный distributed rate limit остаётся задачей последующего horizontal scaling этапа.
+
+## Groups и repository paths
+
+`forteriactl project create` принимает дополнительный `--namespace <full_path>` для создания project в group namespace. Browser/API используют `namespace_id`. Rename группы атомарно меняет logical `full_path` descendants и не перемещает Gitaly repository. Старые Git/Web URLs в этапе 2 не перенаправляются; после rename клиенты должны обновить remote URL. Empty immediate delete отличается от GitLab delayed deletion: groups с projects/subgroups не удаляются, включая сохранённые lifecycle tombstones.
+
+## Stage 2 upgrade и rollback
+
+Upgrade проверяется с OCI revision `55a6b24aa239bc74e3430546bdb933aa4841aaad`: остановите stage-1 container, создайте новый container с теми же config/data volumes и новым image. Migration `000003_auth_groups` additive и сохраняет legacy users/namespaces/projects/repositories/PAT. Case-insensitive duplicates, если они были созданы вручную в stage-1, остановят migration без частичного применения; такой конфликт требуется разрешить из backup до повторного upgrade.
+
+После migration откат на stage-1 image с текущими volumes несовместим: stage-1 code не знает новые обязательные namespace fields и constraints. Rollback выполняется только cold restore предварительно созданного backup в новые пустые volumes, с последующим запуском совместимого image. Существующие пользовательские volumes не удаляются.
+
+```bash
+FORTERIA_IMAGE=forteria:0.3.0-dev FORTERIA_PORT=18087 ./scripts/stage2-upgrade-e2e.sh
+```
+
+Suite создаёт disposable stage-1 fixture, проверяет PAT push/fetch после upgrade, migration version, immutable `relative_path`, cold backup и restore в новые volumes. Результаты `STAGE2_UPGRADE_E2E_RESULT=PASS` и `COLD_BACKUP_RESTORE=PASS` подтверждают именно эти сценарии.

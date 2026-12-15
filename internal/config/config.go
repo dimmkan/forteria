@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -28,6 +29,10 @@ type Config struct {
 	DependencyTimeout   time.Duration
 	ShutdownTimeout     time.Duration
 	ReconcileInterval   time.Duration
+	SignupEnabled       bool
+	SecureCookies       bool
+	SessionTTL          time.Duration
+	Environment         string
 }
 
 func Load() (Config, error) {
@@ -42,6 +47,12 @@ func Load() (Config, error) {
 		DependencyTimeout:   defaultTimeout,
 		ShutdownTimeout:     defaultShutdown,
 		ReconcileInterval:   defaultReconcileInterval,
+		SessionTTL:          7 * 24 * time.Hour,
+		Environment:         value("FORTERIA_ENV", "production"),
+		SecureCookies:       true,
+	}
+	if cfg.Environment == "development" {
+		cfg.SecureCookies = false
 	}
 
 	var err error
@@ -61,6 +72,24 @@ func Load() (Config, error) {
 		cfg.ReconcileInterval, err = time.ParseDuration(raw)
 		if err != nil {
 			return Config{}, fmt.Errorf("FORTERIA_RECONCILE_INTERVAL: %w", err)
+		}
+	}
+	if raw := os.Getenv("FORTERIA_SESSION_TTL"); raw != "" {
+		cfg.SessionTTL, err = time.ParseDuration(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("FORTERIA_SESSION_TTL: %w", err)
+		}
+	}
+	for key, target := range map[string]*bool{
+		"FORTERIA_SIGNUP_ENABLED": &cfg.SignupEnabled,
+		"FORTERIA_SECURE_COOKIES": &cfg.SecureCookies,
+	} {
+		if raw := os.Getenv(key); raw != "" {
+			parsed, parseErr := strconv.ParseBool(raw)
+			if parseErr != nil {
+				return Config{}, fmt.Errorf("%s must be a boolean", key)
+			}
+			*target = parsed
 		}
 	}
 	if err := cfg.Validate(); err != nil {
@@ -97,8 +126,14 @@ func (c Config) Validate() error {
 	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") {
 		return fmt.Errorf("FORTERIA_DATABASE_URL must be a valid postgres URL")
 	}
-	if c.DependencyTimeout <= 0 || c.ShutdownTimeout <= 0 || c.ReconcileInterval <= 0 {
+	if c.DependencyTimeout <= 0 || c.ShutdownTimeout <= 0 || c.ReconcileInterval <= 0 || c.SessionTTL < 0 {
 		return fmt.Errorf("timeouts must be positive")
+	}
+	if c.Environment != "" && c.Environment != "production" && c.Environment != "development" {
+		return fmt.Errorf("FORTERIA_ENV must be production or development")
+	}
+	if c.Environment == "production" && !c.SecureCookies {
+		return fmt.Errorf("FORTERIA_SECURE_COOKIES cannot be disabled in production")
 	}
 	return nil
 }

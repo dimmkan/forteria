@@ -57,11 +57,17 @@ for (const width of [1440, 375]) {
     const errors: string[] = [];
     const failedResponses: string[] = [];
     page.on("console", (message) => {
-      if (message.type() === "error") errors.push(message.text());
+      const expectedUnauthorized = message
+        .text()
+        .includes("401 (Unauthorized)");
+      if (message.type() === "error" && !expectedUnauthorized)
+        errors.push(message.text());
     });
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("response", (response) => {
-      if (response.status() >= 400)
+      const expectedUnauthorized =
+        response.url().endsWith("/api/v4/user") && response.status() === 401;
+      if (response.status() >= 400 && !expectedUnauthorized)
         failedResponses.push(`${response.status()} ${response.url()}`);
     });
     await page.setViewportSize({ width, height: 1000 });
@@ -95,9 +101,9 @@ for (const width of [1440, 375]) {
     await expectBrandAssets(page);
     expect(errors).toEqual([]);
     expect(failedResponses).toEqual([]);
-    await mkdir("../docs/screenshots", { recursive: true });
+    await mkdir("../.cache/stage2-browser", { recursive: true });
     await page.screenshot({
-      path: `../docs/screenshots/design-preview-${width}.png`,
+      path: `../.cache/stage2-browser/design-preview-${width}.png`,
       fullPage: true,
     });
   });
@@ -106,11 +112,17 @@ for (const width of [1440, 375]) {
     const errors: string[] = [];
     const failedResponses: string[] = [];
     page.on("console", (message) => {
-      if (message.type() === "error") errors.push(message.text());
+      const expectedUnauthorized = message
+        .text()
+        .includes("401 (Unauthorized)");
+      if (message.type() === "error" && !expectedUnauthorized)
+        errors.push(message.text());
     });
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("response", (response) => {
-      if (response.status() >= 400)
+      const expectedUnauthorized =
+        response.url().endsWith("/api/v4/user") && response.status() === 401;
+      if (response.status() >= 400 && !expectedUnauthorized)
         failedResponses.push(`${response.status()} ${response.url()}`);
     });
     await page.setViewportSize({ width, height: 1000 });
@@ -134,9 +146,9 @@ for (const width of [1440, 375]) {
     await expectBrandAssets(page);
     expect(errors).toEqual([]);
     expect(failedResponses).toEqual([]);
-    await mkdir("../docs/screenshots", { recursive: true });
+    await mkdir("../.cache/stage2-browser", { recursive: true });
     await page.screenshot({
-      path: `../docs/screenshots/home-${width}.png`,
+      path: `../.cache/stage2-browser/home-${width}.png`,
       fullPage: true,
     });
   });

@@ -15,6 +15,7 @@ import (
 	"forteria.dev/forteria/internal/database"
 	"forteria.dev/forteria/internal/gitaly"
 	"forteria.dev/forteria/internal/githttp"
+	"forteria.dev/forteria/internal/groups"
 	"forteria.dev/forteria/internal/httpapi"
 	"forteria.dev/forteria/internal/internalapi"
 	"forteria.dev/forteria/internal/observability"
@@ -54,8 +55,12 @@ func run(logger *slog.Logger) error {
 		return errors.New("service authentication initialization failed")
 	}
 	store := projects.NewStore(db.DB)
+	groupStore := groups.NewStore(db.DB)
 	tokenService := auth.NewTokenService(db.DB)
-	permissionService := permissions.NewService(store)
+	userService := auth.NewService(db.DB)
+	sessionService := auth.NewSessionService(db.DB, cfg.SessionTTL)
+	authenticator := httpapi.NewAuthenticator(tokenService, sessionService)
+	permissionService := permissions.NewService(db.DB, store)
 	lifecycle := repositories.NewLifecycle(db.DB, gitalyClient, logger)
 	workhorseChecker := githttp.NewWorkhorseChecker(cfg.WorkhorseHealthSock)
 	healthHandler := httpapi.NewHealthHandler(
@@ -77,13 +82,15 @@ func run(logger *slog.Logger) error {
 	)
 	router := httpapi.NewRouter(
 		healthHandler,
-		httpapi.NewRepositoryHandler(store, tokenService, permissionService, repositories.NewReader(gitalyClient)),
+		httpapi.NewBrowserHandler(userService, sessionService, authenticator, groupStore, store, permissionService, lifecycle, cfg.SignupEnabled, cfg.SecureCookies),
+		httpapi.NewRepositoryHandler(store, authenticator, permissionService, repositories.NewReader(gitalyClient)),
 		internalapi.NewHandler(store, permissionService, verifier),
 		githttp.NewAuthorizationHandler(store, tokenService, permissionService, gitalyClient, verifier),
 	)
 	reconcileCtx, stopReconcile := context.WithCancel(context.Background())
 	defer stopReconcile()
 	go reconcileLoop(reconcileCtx, logger, lifecycle, cfg.ReconcileInterval)
+	go sessionCleanupLoop(reconcileCtx, logger, sessionService)
 	server := &http.Server{
 		Addr:              cfg.HTTPAddress,
 		Handler:           observability.Middleware(logger, router),
@@ -110,6 +117,24 @@ func run(logger *slog.Logger) error {
 		ctx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 		defer cancel()
 		return server.Shutdown(ctx)
+	}
+}
+
+func sessionCleanupLoop(ctx context.Context, logger *slog.Logger, sessions *auth.SessionService) {
+	for {
+		cleanupCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		err := sessions.CleanupExpired(cleanupCtx)
+		cancel()
+		if err != nil && ctx.Err() == nil {
+			logger.Error("browser session cleanup incomplete", "error", err.Error())
+		}
+		timer := time.NewTimer(time.Hour)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
 	}
 }
 

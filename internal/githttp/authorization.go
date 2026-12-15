@@ -10,6 +10,7 @@ import (
 	"forteria.dev/forteria/internal/auth"
 	"forteria.dev/forteria/internal/gitaly"
 	"forteria.dev/forteria/internal/internalapi"
+	"forteria.dev/forteria/internal/namespaces"
 	"forteria.dev/forteria/internal/permissions"
 	"forteria.dev/forteria/internal/projects"
 	"gitlab.com/gitlab-org/gitaly/v19/proto/go/gitalypb"
@@ -103,7 +104,7 @@ func (h *AuthorizationHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 		GLUsername:       glUsername,
 		GLRepository:     glRepository,
 		ProjectID:        project.ID,
-		RootNamespaceID:  project.NamespaceID,
+		RootNamespaceID:  project.RootNamespaceID,
 		GitConfigOptions: []string{},
 		GitalyServer: gitalyServer{
 			Address:      h.gitaly.Address(),
@@ -155,41 +156,42 @@ func parseRequest(r *http.Request) (string, string, string, bool) {
 	}
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 	var action string
+	var repositoryParts []string
 	switch {
-	case r.Method == http.MethodGet && len(parts) == 4 && parts[2] == "info" && parts[3] == "refs":
+	case r.Method == http.MethodGet && len(parts) >= 4 && parts[len(parts)-2] == "info" && parts[len(parts)-1] == "refs":
 		action = r.URL.Query().Get("service")
+		repositoryParts = parts[:len(parts)-2]
 		if len(r.URL.Query()["service"]) != 1 {
 			return "", "", "", false
 		}
-	case r.Method == http.MethodPost && len(parts) == 3 && (parts[2] == "git-upload-pack" || parts[2] == "git-receive-pack"):
-		action = parts[2]
+	case r.Method == http.MethodPost && len(parts) >= 3 && (parts[len(parts)-1] == "git-upload-pack" || parts[len(parts)-1] == "git-receive-pack"):
+		action = parts[len(parts)-1]
+		repositoryParts = parts[:len(parts)-1]
 	default:
 		return "", "", "", false
 	}
-	if action != "git-upload-pack" && action != "git-receive-pack" {
+	if len(repositoryParts) < 2 || (action != "git-upload-pack" && action != "git-receive-pack") {
 		return "", "", "", false
 	}
-	if parts[0] == "." || parts[0] == ".." || parts[1] == "." || parts[1] == ".." || !strings.HasSuffix(parts[1], ".git") {
-		return "", "", "", false
-	}
-	projectPath := strings.TrimSuffix(parts[1], ".git")
-	if !validLogicalPart(parts[0]) || !validLogicalPart(projectPath) {
-		return "", "", "", false
-	}
-	return parts[0], projectPath, action, true
-}
-
-func validLogicalPart(value string) bool {
-	if value == "" || len(value) > 63 {
-		return false
-	}
-	for i, char := range value {
-		if (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9') || ((char == '_' || char == '-') && i > 0) {
-			continue
+	for _, part := range repositoryParts {
+		if part == "." || part == ".." {
+			return "", "", "", false
 		}
-		return false
 	}
-	return true
+	projectPart := repositoryParts[len(repositoryParts)-1]
+	if !strings.HasSuffix(projectPart, ".git") {
+		return "", "", "", false
+	}
+	projectPath := strings.TrimSuffix(projectPart, ".git")
+	if !namespaces.ValidPath(projectPath, false) {
+		return "", "", "", false
+	}
+	for _, part := range repositoryParts[:len(repositoryParts)-1] {
+		if !namespaces.ValidPath(part, false) {
+			return "", "", "", false
+		}
+	}
+	return strings.Join(repositoryParts[:len(repositoryParts)-1], "/"), projectPath, action, true
 }
 
 func writeError(w http.ResponseWriter, code int) {

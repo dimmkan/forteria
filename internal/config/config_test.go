@@ -37,6 +37,19 @@ func TestValidateMissing(t *testing.T) {
 	}
 }
 
+func TestValidateRejectsInsecureProductionCookies(t *testing.T) {
+	cfg := validConfig()
+	cfg.Environment = "production"
+	cfg.SecureCookies = false
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("production accepted insecure cookies")
+	}
+	cfg.Environment = "development"
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("explicit development mode rejected: %v", err)
+	}
+}
+
 func TestValidateRejectsRelativeSocket(t *testing.T) {
 	cfg := validConfig()
 	cfg.WorkhorseHealthSock = "workhorse.socket"

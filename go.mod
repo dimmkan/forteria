@@ -5,6 +5,7 @@ go 1.26.0
 require (
 	github.com/jackc/pgx/v5 v5.11.0
 	gitlab.com/gitlab-org/gitaly/v19 v19.6.3
+	golang.org/x/crypto v0.58.0
 	google.golang.org/grpc v1.85.0
 )
 

@@ -62,7 +62,7 @@ func newLifecycleIntegrationEnvironment(t *testing.T) *lifecycleIntegrationEnvir
 		if migrated {
 			return
 		}
-		for _, name := range []string{"000001_create_schema_migrations.up.sql", "000002_git_vertical_slice.up.sql"} {
+		for _, name := range []string{"000001_create_schema_migrations.up.sql", "000002_git_vertical_slice.up.sql", "000003_auth_groups.up.sql"} {
 			contents, err := os.ReadFile(filepath.Join("..", "..", "migrations", name))
 			if err != nil {
 				lifecycleIntegrationSchema.err = err

@@ -33,3 +33,10 @@ AppShell сверяется по `app/assets/javascripts/super_sidebar/component
 - Commits list/summary: `app/assets/javascripts/projects/commits/components/commit_list_app.vue`, `projects/commit/`, `app/views/projects/commits/show.html.haml`, `app/views/projects/commit/show.html.haml`.
 - Project/group/user settings: `app/assets/javascripts/projects/settings/`, `groups/settings/`, `app/views/profiles/`.
 - Loading, empty, error, disabled и keyboard states обязательны для каждого flow.
+
+
+## Этап 2
+
+Auth pages используют compact centered forms, а groups — GitLab-подобные breadcrumbs, page header, tabs, bordered content lists, table density и standard controls поверх существующих tokens. AppShell сохраняет Forteria lockup, добавляет рабочие groups/project navigation и current-user actions. Недоступные settings/admin controls скрываются по effective role, но backend остаётся security boundary.
+
+Browser evidence сохраняется вне Git в `.cache/stage2-browser/`: `members-{1440,375}.png`, `settings-{1440,375}.png`, `home-{1440,375}.png`. Проверены registration/login/reload/logout, group create/members/rename, console/network, keyboard-accessible native controls, mobile overflow и Forteria branding. Эти screenshots подтверждают реализованный vertical slice и не заявляют полный GitLab CE visual parity.

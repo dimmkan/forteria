@@ -99,3 +99,19 @@ Go client не описывается собственными proto: `go.mod` �
 - Settings: `app/views/groups/settings/`, `app/views/projects/settings/`, `app/views/profiles/`, `app/assets/javascripts/groups/settings/`, `projects/settings/`.
 
 Неизвестных контрактов, блокирующих этап 0, после проверки перечисленных источников не осталось. Точные runtime DTO callbacks и REST принадлежат следующим вертикальным этапам и здесь не реализуются.
+
+
+## Stage 2 auth, namespace и permission contracts
+
+Проверка выполнена по локальному archive GitLab `5e8e02f03af224a43eed31863090aaccd3086c44`; baseline не изменён.
+
+- Sign-up/sign-in/logout: `app/controllers/registrations_controller.rb`, `sessions_controller.rb`, `application_controller.rb`. Sign-up проверяет `allow_signup` и применяет rate limit; login/logout — Devise controllers, logout удаляет cookies; controller включает CSRF `protect_from_forgery`. Forteria-specific JSON routes не копируют Devise session storage, а реализуют ADR 0010.
+- Username/path: `app/models/user.rb`, `app/models/namespace.rb`, `lib/gitlab/path_regex.rb`, `app/models/concerns/case_sensitivity.rb`. Namespace path допускает ASCII letters/digits/`_`/`-`/`.`, запрещает `-` в начале, `.`, `.git`, `.atom` в конце и reserved top-level routes. Новые namespace paths имеют длину 2–255. Uniqueness проверяется case-insensitively. Forteria сохраняет legacy stage-1 rows, но применяет эти правила новых writes.
+- Hierarchy/visibility: `app/models/namespace.rb` (`NUMBER_OF_ANCESTORS_ALLOWED=20`, parent validation), `app/models/group.rb` (`visibility_level_allowed_by_parent`, projects/subgroups checks), `app/models/project.rb` (`visibility_level_allowed_by_namespace`). Child visibility не менее restrictive, чем parent.
+- Groups API и operations: `lib/api/groups.rb`, `app/services/groups/create_service.rb`, `app/policies/group_policy.rb`. Create принимает `parent_id`; creator получает Owner. Default subgroup creation level — Owner (`lib/gitlab/access.rb`); group update/delete требуют Owner policy. Forteria delete ограничен empty groups и не реализует delayed deletion.
+- Roles и repository: `lib/gitlab/access.rb`, `config/authz/roles/guest.yml`, `reporter.yml`, `developer.yml`, `maintainer.yml`, `owner.yml`. Guest не имеет `download_code`; Reporter имеет `download_code`; Developer добавляет `push_code`.
+- Owner rules: `app/models/members/group_member.rb`, `project_member.rb`, `app/models/member.rb`, `app/services/members/base_service.rb`, `creator_service.rb`, `update_service.rb`, `destroy_service.rb`. Owner входит в `Gitlab::Access.all_values` для groups и projects; project Owner management требует `manage_owners`. Last-owner policy защищает top-level direct Owner и учитывает hierarchy для subgroup; removal/demotion выполняется под lock.
+- Membership inheritance: `app/models/member.rb`, `app/models/group.rb` (`max_member_access_for_user`, `members_with_parents`), `app/models/members/members/members_with_parents.rb`. Effective access — maximum direct/ancestor memberships, не sibling memberships.
+- Private resources: `app/policies/group_policy.rb`, `project_policy.rb`, `app/controllers/repositories/git_http_controller.rb`, `lib/gitlab/git_access.rb`, `spec/requests/repositories/git_http_controller_spec.rb`. Unauthorized private resources скрываются как not found; Git authentication challenge использует 401, авторизованный actor без access получает not found, а insufficient repository capability — forbidden.
+
+Отложено: email confirmation/reset/2FA/OAuth/LDAP/invitations, remember-me, admin approvals, group shares/invited groups, group transfer, redirects после rename и delayed deletion. Они не заявляются как совместимые в stage 2.

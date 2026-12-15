@@ -17,6 +17,17 @@ fail() {
   exit 1
 }
 
+FORTERIA_ENV="${FORTERIA_ENV:-production}"
+FORTERIA_SIGNUP_ENABLED="${FORTERIA_SIGNUP_ENABLED:-false}"
+FORTERIA_SECURE_COOKIES="${FORTERIA_SECURE_COOKIES:-true}"
+FORTERIA_SESSION_TTL="${FORTERIA_SESSION_TTL:-168h}"
+case "$FORTERIA_ENV" in production|development) ;; *) fail "invalid FORTERIA_ENV" ;; esac
+case "$FORTERIA_SIGNUP_ENABLED" in true|false) ;; *) fail "invalid FORTERIA_SIGNUP_ENABLED" ;; esac
+case "$FORTERIA_SECURE_COOKIES" in true|false) ;; *) fail "invalid FORTERIA_SECURE_COOKIES" ;; esac
+if [ "$FORTERIA_ENV" = production ] && [ "$FORTERIA_SECURE_COOKIES" != true ]; then
+  fail "secure cookies are required in production"
+fi
+
 install -d -m 0750 -o root -g git "$CONFIG_DIR" "$CONFIG_DIR/secrets"
 install -d -m 0755 -o root -g root "$DATA_DIR"
 install -d -m 1777 -o root -g root "$RUN_DIR"
@@ -41,7 +52,7 @@ fi
 chmod 0600 "$CONFIG_DIR/secrets/"*
 chown git:git "$CONFIG_DIR/secrets/"*
 
-cat > "$CONFIG_DIR/forteria.env" <<'EOF'
+cat > "$CONFIG_DIR/forteria.env" <<EOF
 FORTERIA_HTTP_ADDR=127.0.0.1:8081
 FORTERIA_DATABASE_URL='postgres://forteria@localhost:5432/forteria?host=/var/lib/forteria/run/postgresql&sslmode=disable'
 FORTERIA_GITALY_SOCKET=/var/lib/forteria/run/gitaly.socket
@@ -52,6 +63,10 @@ FORTERIA_SHELL_SECRET_FILE=/etc/forteria/secrets/shell_token
 FORTERIA_RECONCILE_INTERVAL=5s
 FORTERIA_DEPENDENCY_TIMEOUT=2s
 FORTERIA_SHUTDOWN_TIMEOUT=15s
+FORTERIA_ENV=$FORTERIA_ENV
+FORTERIA_SIGNUP_ENABLED=$FORTERIA_SIGNUP_ENABLED
+FORTERIA_SECURE_COOKIES=$FORTERIA_SECURE_COOKIES
+FORTERIA_SESSION_TTL=$FORTERIA_SESSION_TTL
 EOF
 chmod 0640 "$CONFIG_DIR/forteria.env"
 chown root:git "$CONFIG_DIR/forteria.env"

@@ -1,6 +1,6 @@
 # Архитектура Forteria
 
-Статус: этап 1, Gitaly + Workhorse integration spike. Целевой baseline и источники: [UPSTREAM.md](UPSTREAM.md). Forteria развивается до полного функционального и внешнего паритета со stable GitLab CE; текущий vertical slice не является реализацией всего MVP.
+Статус: этап 2, browser auth + hierarchical groups + effective permissions. Целевой baseline и источники: [UPSTREAM.md](UPSTREAM.md). Forteria развивается до полного функционального и внешнего паритета со stable GitLab CE; текущий vertical slice не является реализацией всего MVP.
 
 ## Компоненты
 

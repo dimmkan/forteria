@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="${FORTERIA_VERSION:-0.2.0}"
+VERSION="${FORTERIA_VERSION:-0.3.0}"
 REVISION="${FORTERIA_REVISION:-$(git -C "$ROOT" rev-parse HEAD)}"
 DOCKER=(docker)
 if [[ -n "${DOCKER_CONTEXT:-}" ]]; then

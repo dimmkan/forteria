@@ -18,14 +18,14 @@ import (
 )
 
 type RepositoryHandler struct {
-	projects    *projects.Store
-	tokens      *auth.TokenService
-	permissions *permissions.Service
-	reader      *repositories.Reader
+	projects      *projects.Store
+	authenticator *Authenticator
+	permissions   *permissions.Service
+	reader        *repositories.Reader
 }
 
-func NewRepositoryHandler(store *projects.Store, tokens *auth.TokenService, permissionService *permissions.Service, reader *repositories.Reader) *RepositoryHandler {
-	return &RepositoryHandler{projects: store, tokens: tokens, permissions: permissionService, reader: reader}
+func NewRepositoryHandler(store *projects.Store, authenticator *Authenticator, permissionService *permissions.Service, reader *repositories.Reader) *RepositoryHandler {
+	return &RepositoryHandler{projects: store, authenticator: authenticator, permissions: permissionService, reader: reader}
 }
 
 func (h *RepositoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -107,18 +107,7 @@ func (h *RepositoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *RepositoryHandler) authenticate(w http.ResponseWriter, r *http.Request) (*auth.Actor, int) {
-	secret := r.Header.Get("PRIVATE-TOKEN")
-	if secret == "" {
-		return nil, 0
-	}
-	actor, err := h.tokens.AuthenticateToken(r.Context(), secret)
-	if errors.Is(err, auth.ErrInvalidCredentials) {
-		return nil, http.StatusUnauthorized
-	}
-	if err != nil {
-		return nil, http.StatusServiceUnavailable
-	}
-	return actor, 0
+	return h.authenticator.Authenticate(r)
 }
 
 func (h *RepositoryHandler) rawBlob(w http.ResponseWriter, r *http.Request, project projects.Project, filePath string) {

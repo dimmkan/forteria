@@ -1,0 +1,67 @@
+import { defineStore } from "pinia";
+import { api, APIError, jsonBody, setCSRFToken, type User } from "../api";
+
+interface LoginResponse extends User {
+  csrf_token: string;
+  next: string;
+}
+
+export const useAuthStore = defineStore("auth", {
+  state: () => ({
+    user: null as User | null,
+    initialized: false,
+    loading: false,
+  }),
+  getters: {
+    authenticated: (state) => state.user !== null,
+  },
+  actions: {
+    async initialize() {
+      if (this.initialized || this.loading) return;
+      this.loading = true;
+      try {
+        this.user = await api<User>("/api/v4/user");
+        await this.refreshCSRF();
+      } catch (error) {
+        if (!(error instanceof APIError && error.status === 401)) throw error;
+        this.user = null;
+      } finally {
+        this.initialized = true;
+        this.loading = false;
+      }
+    },
+    async login(login: string, password: string, next = "/") {
+      const response = await api<LoginResponse>("/auth/login", {
+        method: "POST",
+        ...jsonBody({ login, password, next }),
+      });
+      this.user = response;
+      setCSRFToken(response.csrf_token);
+      this.initialized = true;
+      return response.next;
+    },
+    async register(input: {
+      username: string;
+      email: string;
+      name: string;
+      password: string;
+    }) {
+      await api<User>("/auth/register", {
+        method: "POST",
+        ...jsonBody(input),
+      });
+    },
+    async refreshCSRF() {
+      const response = await api<{ csrf_token: string }>("/auth/csrf");
+      setCSRFToken(response.csrf_token);
+    },
+    async logout() {
+      try {
+        await api<void>("/auth/logout", { method: "POST" });
+      } finally {
+        this.user = null;
+        setCSRFToken("");
+      }
+    },
+  },
+});

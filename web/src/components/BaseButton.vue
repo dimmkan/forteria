@@ -4,7 +4,7 @@
     :class="`f-button--${variant}`"
     :disabled="disabled || loading"
     :aria-busy="loading"
-    type="button"
+    :type="type"
     @click="$emit('click', $event)"
   >
     <BaseSpinner v-if="loading" label="" />
@@ -20,8 +20,9 @@ withDefaults(
     variant?: "default" | "confirm" | "danger";
     disabled?: boolean;
     loading?: boolean;
+    type?: "button" | "submit";
   }>(),
-  { variant: "default", disabled: false, loading: false },
+  { variant: "default", disabled: false, loading: false, type: "submit" },
 );
 
 defineEmits<{ click: [event: MouseEvent] }>();

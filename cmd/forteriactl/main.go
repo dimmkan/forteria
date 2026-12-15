@@ -70,6 +70,7 @@ func run() error {
 		path := flags.String("path", "", "project path")
 		name := flags.String("name", "", "project name")
 		visibility := flags.String("visibility", "private", "visibility")
+		namespace := flags.String("namespace", "", "personal or group namespace full path")
 		if err := flags.Parse(args); err != nil {
 			return err
 		}
@@ -77,7 +78,16 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		project, err := store.CreateProject(ctx, user.ID, *path, *name, *visibility)
+		var project projects.Project
+		if *namespace == "" {
+			project, err = store.CreateProject(ctx, user.ID, *path, *name, *visibility)
+		} else {
+			var namespaceID int64
+			namespaceID, err = store.NamespaceIDByPath(ctx, *namespace)
+			if err == nil {
+				project, err = store.CreateProjectInNamespace(ctx, user.ID, namespaceID, *path, *name, *visibility)
+			}
+		}
 		if err != nil {
 			return err
 		}

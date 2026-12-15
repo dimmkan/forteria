@@ -22,9 +22,19 @@ Baseline: GitLab CE source `19.6.3`, см. [UPSTREAM.md](UPSTREAM.md). Матр�
 | `/api/v4/internal/allowed` | `lib/api/internal/base.rb`, Gitaly `internal/gitlab/http_client.go` | verified | Loopback + `Gitlab-Shell-Api-Request`; повторная membership и canonical relative_path проверка | Real receive-pack + public NGINX 404 |
 | `/api/v4/internal/pre_receive` | те же sources | verified | Возвращает только `reference_counter_increased`; reference counters следующих этапов отсутствуют | Real push |
 | `/api/v4/internal/post_receive` | те же sources | verified | `reference_counter_decreased` и empty messages; async jobs отсутствуют | Real push |
-| Auth/users/groups/settings REST/UI | `lib/api/users.rb`, `lib/api/groups.rb` | planned | Вне vertical slice | Следующие этапы |
+| `POST /auth/register`, `/auth/login`, `/auth/logout`; `GET /auth/csrf`, `/auth/config` | `app/controllers/registrations_controller.rb`, `sessions_controller.rb`, `application_controller.rb` | foundation | Forteria-specific JSON auth; opaque DB sessions, Argon2id, CSRF, throttling; email confirmation/reset/2FA/OAuth/LDAP/remember-me отсутствуют | Real HTTP security matrix |
+| `GET /api/v4/user` | `lib/api/users.rb`, `lib/api/entities/user.rb` | foundation | Текущий пользователь; DTO subset + personal `namespace_id`; admin/profile fields отсутствуют | Real HTTP current-user/reload |
+| `GET /api/v4/namespaces` | `lib/api/namespaces.rb` | foundation | Только personal/group namespaces, доступные для project creation | Real HTTP + project create |
+| Groups list/create/get/update/delete/subgroups/projects | `lib/api/groups.rb`, `app/models/namespace.rb`, `group.rb` | foundation | Numeric IDs; DTO/pagination/filter subset; только empty immediate delete; transfer, shares, delayed deletion и redirects отсутствуют | Real PostgreSQL/API hierarchy/rename/concurrency |
+| Group/project members | `lib/api/members.rb`, `app/models/member.rb` | foundation | Direct members only; numeric IDs; `user_id` или `username`, без email invitations, expiry, access requests и inherited-member listing | Real role/grant/demotion/revocation matrix |
+| `POST /api/v4/projects` | `lib/api/projects.rb`, `app/services/projects/create_service.rb` | foundation | `namespace_id`, name/path/visibility; синхронный Gitaly create; остальные create options и REST project CRUD отсутствуют | Real Gitaly personal/group projects |
+| Auth/users/groups extended REST | `lib/api/users.rb`, `lib/api/groups.rb`, `lib/api/members.rb` | planned | Полная API v4 совместимость не заявляется | Следующие этапы |
 
 Все repository read endpoints используют только official Gitaly RPC. Private project скрывается как 404 для authenticated unauthorized actor и anonymous API caller. Git HTTP missing/invalid credentials возвращает 401 и `WWW-Authenticate` без token details. Pack/blob payloads не буферизуются целиком в Go.
+
+Browser sessions используют HttpOnly cookie и не принимаются Git HTTP/internal API. Cookie mutations требуют `X-CSRF-Token`; PAT requests его не требуют. Query-string PAT/session отклоняются. `next` ограничен локальным path. Production требует Secure cookie, local HTTP возможен только при explicit `FORTERIA_ENV=development` и `FORTERIA_SECURE_COOKIES=false`.
+
+Namespace paths используют baseline-compatible ASCII subset; Unicode namespace path отклоняется. Username/email/root/full paths и sibling paths уникальны case-insensitively. Максимум 20 ancestors соответствует baseline. Group rename обновляет descendants атомарно, сохраняет immutable repository path и не создаёт redirects: старый logical URL прекращает работать. Parent transfer, nonempty delete, delayed deletion, inherited/member-all endpoints и group shares не реализованы.
 
 ## UI flows
 
@@ -33,7 +43,8 @@ Baseline: GitLab CE source `19.6.3`, см. [UPSTREAM.md](UPSTREAM.md). Матр�
 | AppShell и brand | `super_sidebar/`, `framework/super_sidebar.scss` | foundation | Forteria horizontal lockup + light theme; product navigation отсутствует | Production screenshots 1440/375, keyboard, console/network |
 | Icons/manifest | Forteria approved master | verified | Все производные из одного PNG; local assets only | Dimensions/MIME/ICO/maskable + production asset checksum |
 | Base controls | Pajamas `140.0.2`, framework buttons/forms/flash | foundation | Development preview primitives | Vitest + Playwright states |
-| Login/registration | `app/views/devise/`, profile sources | planned | Не входит в этап | — |
+| Login/registration/logout/session restore | `app/views/devise/`, `app/controllers/sessions_controller.rb`, `registrations_controller.rb` | foundation | Forteria JSON auth; без email/2FA/OAuth flows | Browser registration/login/reload/logout + security HTTP |
+| Groups/members/settings | `app/views/groups/`, `app/assets/javascripts/groups/`, `lib/api/groups.rb` | foundation | Только implemented overview/create/members/basic settings; advanced navigation и controls скрыты | Browser desktop/mobile + API/PostgreSQL |
 | Project tree/blob/README UI | repository sources | planned | REST-only vertical slice | — |
 | Groups/members/settings | GitLab CE sources | planned | Не входит в этап | — |
 
