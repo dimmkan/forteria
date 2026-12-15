@@ -56,7 +56,7 @@ func run(logger *slog.Logger) error {
 	store := projects.NewStore(db.DB)
 	tokenService := auth.NewTokenService(db.DB)
 	permissionService := permissions.NewService(store)
-	lifecycle := repositories.NewLifecycle(db.DB, gitalyClient)
+	lifecycle := repositories.NewLifecycle(db.DB, gitalyClient, logger)
 	workhorseChecker := githttp.NewWorkhorseChecker(cfg.WorkhorseHealthSock)
 	healthHandler := httpapi.NewHealthHandler(
 		httpapi.Dependency{Name: "postgresql", Check: func(ctx context.Context) error {

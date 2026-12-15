@@ -34,7 +34,7 @@ Go Control Plane — один модульный монолит. `httpapi` пу�
 | Static frontend | Vue build, раздаёт NGINX | Никаких прямых обращений к storage |
 | Секреты | Файлы `/etc/forteria/secrets` | Отдельные Workhorse и Gitaly/internal secrets, restrictive permissions |
 
-PostgreSQL и Gitaly не образуют распределённую ACID-транзакцию. Lifecycle operations идемпотентны, сохраняют состояния и восстанавливаются reconciliation. Pack data и blobs передаются потоково с context cancellation, deadlines и limits.
+PostgreSQL и Gitaly не образуют распределённую ACID-транзакцию. Lifecycle operations идемпотентны, сохраняют состояния и восстанавливаются reconciliation. Per-project PostgreSQL advisory lock сериализует prepare, Gitaly mutation и terminal CAS между CLI и reconciler; CAS повторно проверяет state, operation ID/kind. Pack data и blobs передаются потоково с context cancellation, deadlines и limits.
 
 ## Deployment processes
 

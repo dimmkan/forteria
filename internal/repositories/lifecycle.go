@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"forteria.dev/forteria/internal/gitaly"
 	"forteria.dev/forteria/internal/projects"
@@ -13,50 +14,108 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+var (
+	ErrLifecycleConflict = errors.New("repository lifecycle state changed concurrently")
+	ErrLifecycleTimeout  = errors.New("repository lifecycle operation wait timed out")
+)
+
+type lifecycleHooks struct {
+	beforeMutation func(operation)
+	aroundMutation func(context.Context, operation, func() error) error
+}
+
 type Lifecycle struct {
 	db     *sql.DB
 	gitaly *gitaly.Client
+	logger *slog.Logger
+	hooks  *lifecycleHooks
 }
 
-func NewLifecycle(db *sql.DB, client *gitaly.Client) *Lifecycle {
-	return &Lifecycle{db: db, gitaly: client}
+func NewLifecycle(db *sql.DB, client *gitaly.Client, loggers ...*slog.Logger) *Lifecycle {
+	logger := slog.Default()
+	if len(loggers) > 0 && loggers[0] != nil {
+		logger = loggers[0]
+	}
+	return &Lifecycle{db: db, gitaly: client, logger: logger}
 }
 
 func (s *Lifecycle) Create(ctx context.Context, projectID int64) error {
-	operation, err := s.prepareCreate(ctx, projectID)
-	if err != nil || operation.id == "" {
+	operationCtx, cancel := gitaly.OperationContext(ctx)
+	defer cancel()
+	conn, err := s.db.Conn(operationCtx)
+	if err != nil {
 		return err
 	}
-	rpcCtx, cancel := gitaly.OperationContext(ctx)
+	defer conn.Close()
+	if err := s.lock(operationCtx, conn, projectID, "create"); err != nil {
+		return err
+	}
+	defer s.unlock(conn, projectID, "create")
+	operation, err := s.prepareCreate(operationCtx, projectID)
+	if err != nil {
+		return err
+	}
+	if operation.done {
+		s.logIdempotent(operation, operation.state)
+		return nil
+	}
+	rpcCtx, cancel := gitaly.OperationContext(operationCtx)
 	defer cancel()
 	repository := s.gitaly.Repository(operation.storage, operation.relativePath, "project-"+fmt.Sprint(projectID), "")
 	exists, err := s.gitaly.Repositories().RepositoryExists(rpcCtx, &gitalypb.RepositoryExistsRequest{Repository: repository})
 	if err == nil && !exists.GetExists() {
-		_, err = s.gitaly.Repositories().CreateRepository(rpcCtx, &gitalypb.CreateRepositoryRequest{
-			Repository:    repository,
-			DefaultBranch: []byte("main"),
+		if s.hooks != nil && s.hooks.beforeMutation != nil {
+			s.hooks.beforeMutation(operation)
+		}
+		err = s.mutate(rpcCtx, operation, func() error {
+			_, mutationErr := s.gitaly.Repositories().CreateRepository(rpcCtx, &gitalypb.CreateRepositoryRequest{
+				Repository:    repository,
+				DefaultBranch: []byte("main"),
+			})
+			return mutationErr
 		})
 	}
 	if status.Code(err) == codes.AlreadyExists {
 		err = nil
 	}
 	if err != nil {
-		return s.createFailed(ctx, operation, err)
+		return s.createFailed(operationCtx, operation, err)
 	}
-	return s.finish(ctx, operation, "ready")
+	return s.finish(operationCtx, operation, "ready")
 }
 
 func (s *Lifecycle) Delete(ctx context.Context, projectID int64) error {
-	operation, err := s.prepareDelete(ctx, projectID)
-	if err != nil || operation.id == "" {
+	operationCtx, cancel := gitaly.OperationContext(ctx)
+	defer cancel()
+	conn, err := s.db.Conn(operationCtx)
+	if err != nil {
 		return err
 	}
-	rpcCtx, cancel := gitaly.OperationContext(ctx)
+	defer conn.Close()
+	if err := s.lock(operationCtx, conn, projectID, "delete"); err != nil {
+		return err
+	}
+	defer s.unlock(conn, projectID, "delete")
+	operation, err := s.prepareDelete(operationCtx, projectID)
+	if err != nil {
+		return err
+	}
+	if operation.done {
+		s.logIdempotent(operation, operation.state)
+		return nil
+	}
+	rpcCtx, cancel := gitaly.OperationContext(operationCtx)
 	defer cancel()
 	repository := s.gitaly.Repository(operation.storage, operation.relativePath, "project-"+fmt.Sprint(projectID), "")
 	exists, err := s.gitaly.Repositories().RepositoryExists(rpcCtx, &gitalypb.RepositoryExistsRequest{Repository: repository})
 	if err == nil && exists.GetExists() {
-		_, err = s.gitaly.Repositories().RemoveRepository(rpcCtx, &gitalypb.RemoveRepositoryRequest{Repository: repository})
+		if s.hooks != nil && s.hooks.beforeMutation != nil {
+			s.hooks.beforeMutation(operation)
+		}
+		err = s.mutate(rpcCtx, operation, func() error {
+			_, mutationErr := s.gitaly.Repositories().RemoveRepository(rpcCtx, &gitalypb.RemoveRepositoryRequest{Repository: repository})
+			return mutationErr
+		})
 	}
 	if status.Code(err) == codes.NotFound {
 		err = nil
@@ -64,7 +123,14 @@ func (s *Lifecycle) Delete(ctx context.Context, projectID int64) error {
 	if err != nil {
 		return err
 	}
-	return s.finish(ctx, operation, "deleted")
+	return s.finish(operationCtx, operation, "deleted")
+}
+
+func (s *Lifecycle) mutate(ctx context.Context, op operation, mutation func() error) error {
+	if s.hooks != nil && s.hooks.aroundMutation != nil {
+		return s.hooks.aroundMutation(ctx, op, mutation)
+	}
+	return mutation()
 }
 
 func (s *Lifecycle) Reconcile(ctx context.Context) error {
@@ -91,12 +157,51 @@ func (s *Lifecycle) Reconcile(ctx context.Context) error {
 	return result
 }
 
+func (s *Lifecycle) lock(ctx context.Context, conn *sql.Conn, projectID int64, kind string) error {
+	var acquired bool
+	err := conn.QueryRowContext(ctx, `SELECT pg_try_advisory_lock($1)`, projectID).Scan(&acquired)
+	if err == nil && acquired {
+		return nil
+	}
+	if err == nil {
+		s.logger.Info("repository lifecycle wait", "project_id", projectID, "operation_kind", kind)
+		_, err = conn.ExecContext(ctx, `SELECT pg_advisory_lock($1)`, projectID)
+	}
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		s.logger.Warn("repository lifecycle wait timeout", "project_id", projectID, "operation_kind", kind)
+		return fmt.Errorf("%w: %w", ErrLifecycleTimeout, err)
+	}
+	if errors.Is(err, context.Canceled) {
+		s.logger.Info("repository lifecycle operation interrupted", "project_id", projectID, "operation_kind", kind)
+	}
+	return err
+}
+
+func (s *Lifecycle) unlock(conn *sql.Conn, projectID int64, kind string) {
+	ctx, cancel := context.WithTimeout(context.Background(), projects.RepositoryTimeout())
+	defer cancel()
+	var unlocked bool
+	if err := conn.QueryRowContext(ctx, `SELECT pg_advisory_unlock($1)`, projectID).Scan(&unlocked); err != nil || !unlocked {
+		s.logger.Error("repository lifecycle lock release failed", "project_id", projectID, "operation_kind", kind, "error", err)
+	}
+}
+
+func (s *Lifecycle) logIdempotent(op operation, state string) {
+	s.logger.Info("repository lifecycle idempotent completion",
+		"project_id", op.projectID, "operation_id", op.id, "operation_kind", op.kind, "state", state)
+}
+
 type operation struct {
 	projectID    int64
 	id           string
 	kind         string
 	storage      string
 	relativePath string
+	state        string
+	done         bool
 }
 
 func (s *Lifecycle) prepareCreate(ctx context.Context, projectID int64) (operation, error) {
@@ -105,9 +210,6 @@ func (s *Lifecycle) prepareCreate(ctx context.Context, projectID int64) (operati
 		return operation{}, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, projectID); err != nil {
-		return operation{}, err
-	}
 	op := operation{projectID: projectID}
 	var state string
 	err = tx.QueryRowContext(ctx, `
@@ -118,10 +220,11 @@ func (s *Lifecycle) prepareCreate(ctx context.Context, projectID int64) (operati
 		return operation{}, err
 	}
 	if state == "ready" || state == "deleted" {
-		return operation{}, tx.Commit()
+		op.state, op.done = state, true
+		return op, tx.Commit()
 	}
 	if state == "deleting" {
-		return operation{}, errors.New("repository deletion is in progress")
+		return operation{}, fmt.Errorf("%w: repository deletion is in progress", ErrLifecycleConflict)
 	}
 	if state == "failed" || op.kind != "create" {
 		op.id, err = projects.NewOperationID()
@@ -147,9 +250,6 @@ func (s *Lifecycle) prepareDelete(ctx context.Context, projectID int64) (operati
 		return operation{}, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, projectID); err != nil {
-		return operation{}, err
-	}
 	op := operation{projectID: projectID}
 	var state string
 	err = tx.QueryRowContext(ctx, `
@@ -160,7 +260,8 @@ func (s *Lifecycle) prepareDelete(ctx context.Context, projectID int64) (operati
 		return operation{}, err
 	}
 	if state == "deleted" {
-		return operation{}, tx.Commit()
+		op.state, op.done = state, true
+		return op, tx.Commit()
 	}
 	if state != "deleting" || op.kind != "delete" {
 		op.id, err = projects.NewOperationID()
@@ -186,13 +287,37 @@ func (s *Lifecycle) createFailed(ctx context.Context, op operation, rpcErr error
 		errors.Is(rpcErr, context.DeadlineExceeded) || errors.Is(rpcErr, context.Canceled) {
 		return rpcErr
 	}
-	if _, err := s.db.ExecContext(ctx, `
+	result, err := s.db.ExecContext(ctx, `
 		UPDATE repositories SET state = 'failed', last_error_code = $3, updated_at = now()
-		WHERE project_id = $1 AND state = 'creating' AND operation_id = $2`,
-		op.projectID, op.id, code.String()); err != nil {
+		WHERE project_id = $1 AND state = 'creating' AND operation_id = $2 AND operation_kind = 'create'`,
+		op.projectID, op.id, code.String())
+	if err != nil {
 		return errors.Join(rpcErr, err)
 	}
-	return rpcErr
+	count, err := result.RowsAffected()
+	if err != nil {
+		return errors.Join(rpcErr, err)
+	}
+	if count == 1 {
+		s.logger.Error("repository lifecycle operation failed",
+			"project_id", op.projectID, "operation_id", op.id, "operation_kind", op.kind, "error_code", code.String())
+		return rpcErr
+	}
+	var currentState, currentOperationID, currentOperationKind string
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT state, operation_id, operation_kind FROM repositories WHERE project_id = $1`,
+		op.projectID).Scan(&currentState, &currentOperationID, &currentOperationKind); err != nil {
+		return errors.Join(rpcErr, err)
+	}
+	if currentState == "ready" && currentOperationID == op.id && currentOperationKind == op.kind {
+		s.logIdempotent(op, currentState)
+		return nil
+	}
+	if currentState == "failed" && currentOperationID == op.id && currentOperationKind == op.kind {
+		return rpcErr
+	}
+	s.logConflict(op, "ready", currentState, currentOperationID, currentOperationKind)
+	return errors.Join(rpcErr, ErrLifecycleConflict)
 }
 
 func (s *Lifecycle) finish(ctx context.Context, op operation, targetState string) error {
@@ -200,9 +325,15 @@ func (s *Lifecycle) finish(ctx context.Context, op operation, targetState string
 	if op.kind == "delete" {
 		fromState = "deleting"
 	}
+	if (op.kind == "create" && targetState != "ready") || (op.kind == "delete" && targetState != "deleted") ||
+		(op.kind != "create" && op.kind != "delete") {
+		s.logConflict(op, targetState, fromState, op.id, op.kind)
+		return fmt.Errorf("%w: incompatible %s transition to %s", ErrLifecycleConflict, op.kind, targetState)
+	}
 	result, err := s.db.ExecContext(ctx, `
-		UPDATE repositories SET state = $4, last_error_code = NULL, updated_at = now()
-		WHERE project_id = $1 AND operation_id = $2 AND state = $3`, op.projectID, op.id, fromState, targetState)
+		UPDATE repositories SET state = $5, last_error_code = NULL, updated_at = now()
+		WHERE project_id = $1 AND operation_id = $2 AND state = $3 AND operation_kind = $4`,
+		op.projectID, op.id, fromState, op.kind, targetState)
 	if err != nil {
 		return err
 	}
@@ -213,12 +344,27 @@ func (s *Lifecycle) finish(ctx context.Context, op operation, targetState string
 	if count == 1 {
 		return nil
 	}
-	var currentState, currentOperationID string
-	if err := s.db.QueryRowContext(ctx, `SELECT state, operation_id FROM repositories WHERE project_id = $1`, op.projectID).Scan(&currentState, &currentOperationID); err != nil {
+	var currentState, currentOperationID, currentOperationKind string
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT state, operation_id, operation_kind FROM repositories WHERE project_id = $1`,
+		op.projectID).Scan(&currentState, &currentOperationID, &currentOperationKind); err != nil {
 		return err
 	}
-	if currentState == targetState && currentOperationID == op.id {
+	if currentState == targetState && currentOperationID == op.id && currentOperationKind == op.kind {
+		s.logIdempotent(op, currentState)
 		return nil
 	}
-	return errors.New("repository lifecycle state changed concurrently")
+	s.logConflict(op, targetState, currentState, currentOperationID, currentOperationKind)
+	return ErrLifecycleConflict
+}
+
+func (s *Lifecycle) logConflict(op operation, targetState, currentState, currentOperationID, currentOperationKind string) {
+	s.logger.Warn("repository lifecycle conflict",
+		"project_id", op.projectID,
+		"operation_id", op.id,
+		"operation_kind", op.kind,
+		"target_state", targetState,
+		"current_state", currentState,
+		"current_operation_id", currentOperationID,
+		"current_operation_kind", currentOperationKind)
 }
