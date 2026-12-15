@@ -228,7 +228,16 @@ STATUSES="$(cat "$TMP/concurrent-a.status" "$TMP/concurrent-b.status")"
 [[ "$STATUSES" == *201* && "$STATUSES" == *409* ]] || fail "concurrent create statuses $STATUSES"
 VIOLATIONS="$(psql -tAc "SELECT count(*) FROM namespaces c JOIN namespaces p ON p.id=c.parent_id WHERE c.kind='group' AND (c.depth<>p.depth+1 OR c.full_path<>p.full_path||'/'||c.path)")"
 [[ "$VIOLATIONS" == 0 ]] || fail "namespace invariant violations: $VIOLATIONS"
-pass "concurrent create conflicts and recursive depth/full_path invariants"
+(call owner PUT /api/v4/groups/$ROOT_ID '{"path":"engineering-first"}' "$TMP/rename-first.json") > "$TMP/rename-first.status" &
+PID_A=$!
+(call owner PUT /api/v4/groups/$ROOT_ID '{"path":"engineering-second"}' "$TMP/rename-second.json") > "$TMP/rename-second.status" &
+PID_B=$!
+wait "$PID_A"; wait "$PID_B"
+[[ "$(cat "$TMP/rename-first.status")" == 200 && "$(cat "$TMP/rename-second.status")" == 200 ]] || fail "concurrent rename serialization"
+VIOLATIONS="$(psql -tAc "SELECT count(*) FROM namespaces c JOIN namespaces p ON p.id=c.parent_id WHERE c.kind='group' AND (c.depth<>p.depth+1 OR c.full_path<>p.full_path||'/'||c.path)")"
+[[ "$VIOLATIONS" == 0 ]] || fail "rename invariant violations: $VIOLATIONS"
+[[ "$(call owner PUT /api/v4/groups/$ROOT_ID '{"path":"engineering"}' "$TMP/rename-restore.json")" == 200 ]] || fail "restore rename fixture"
+pass "concurrent create/rename conflicts and recursive depth/full_path invariants"
 
 step group-projects
 [[ "$(call owner POST /api/v4/projects '{"namespace_id":'$NESTED_ID',"name":"Demo","path":"demo","visibility":"private"}' "$TMP/project.json")" == 201 ]] || fail "group project create"
