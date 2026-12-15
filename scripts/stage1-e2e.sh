@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -eEuo pipefail
 export MSYS_NO_PATHCONV=1
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -46,11 +46,108 @@ export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0=
 curl() {
   command curl --disable "$@"
 }
-trap 'rm -rf "$TMP"' EXIT
+CURRENT_STEP=bootstrap
+FAIL_CAPTURED=0
+FAIL_DIR="${FORTERIA_E2E_FAILURE_DIR:-$ROOT/.cache/stage1-e2e-failures/$RUN_ID}"
+
+sanitize_command() {
+  sed -E \
+    -e 's/forteria_pat_[A-Za-z0-9._-]+/<redacted-pat>/g' \
+    -e 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/<redacted-jwt>/g' \
+    -e 's/(PRIVATE-TOKEN:|Authorization:|token=|password=)[^ "]+/\1<redacted>/gi'
+}
+
+capture_failure() {
+  local exit_code="$1" line="$2" command="$3" sanitized
+  if [[ "$FAIL_CAPTURED" -eq 1 ]]; then
+    return
+  fi
+  FAIL_CAPTURED=1
+  sanitized="$(printf '%s' "$command" | sanitize_command)"
+  mkdir -p "$FAIL_DIR"
+  chmod 700 "$FAIL_DIR"
+  {
+    printf 'E2E_FAILURE_EXIT=%s\n' "$exit_code"
+    printf 'E2E_FAILURE_LINE=%s\n' "$line"
+    printf 'E2E_FAILURE_STEP=%s\n' "$CURRENT_STEP"
+    printf 'E2E_FAILURE_COMMAND=%s\n' "$sanitized"
+    printf 'E2E_FAILURE_TIME=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    printf 'E2E_TEMP_DIR=%s\n' "$TMP"
+  } | tee "$FAIL_DIR/failure.txt" >&2
+  for name in ls-remote-workhorse-restart.stdout ls-remote-workhorse-restart.stderr readiness.log workhorse-before.pid workhorse-after.pid; do
+    if [[ -f "$TMP/$name" ]]; then
+      cp "$TMP/$name" "$FAIL_DIR/$name"
+    fi
+  done
+  if ! "${DOCKER[@]}" inspect "$NAME" > "$FAIL_DIR/container-inspect.json" 2>&1; then
+    printf 'container inspect unavailable\n' >> "$FAIL_DIR/failure.txt"
+  fi
+  if ! "${DOCKER[@]}" logs "$NAME" > "$FAIL_DIR/container.log" 2>&1; then
+    printf 'container logs unavailable\n' >> "$FAIL_DIR/failure.txt"
+  fi
+  if ! "${DOCKER[@]}" exec "$NAME" ps -ef > "$FAIL_DIR/processes.log" 2>&1; then
+    printf 'process snapshot unavailable\n' >> "$FAIL_DIR/failure.txt"
+  fi
+  if ! "${DOCKER[@]}" exec "$NAME" sh -c 'ss -lxp; ss -ltnp' > "$FAIL_DIR/sockets.log" 2>&1; then
+    printf 'socket snapshot unavailable\n' >> "$FAIL_DIR/failure.txt"
+  fi
+  for log in access error; do
+    if "${DOCKER[@]}" exec "$NAME" test -e "/var/log/nginx/$log.log"; then
+      if ! "${DOCKER[@]}" exec "$NAME" cat "/var/log/nginx/$log.log" > "$FAIL_DIR/nginx-$log.log" 2>&1; then
+        printf 'NGINX %s log unavailable\n' "$log" >> "$FAIL_DIR/failure.txt"
+      fi
+    fi
+  done
+  local secret_files
+  secret_files="$FAIL_DIR/.secret-files"
+  if grep -R -l -E 'forteria_pat_[A-Za-z0-9._-]+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+' "$FAIL_DIR" > "$secret_files"; then
+    while IFS= read -r file; do
+      sed -i -E \
+        -e 's/forteria_pat_[A-Za-z0-9._-]+/<redacted-pat>/g' \
+        -e 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/<redacted-jwt>/g' "$file"
+    done < "$secret_files"
+  fi
+  rm -f "$secret_files"
+  printf 'E2E_FAILURE_DIR=%s\n' "$FAIL_DIR" >&2
+}
+
+on_error() {
+  local exit_code="$1" line="$2" command="$3"
+  if [[ "$BASH_SUBSHELL" -gt 0 ]]; then
+    return
+  fi
+  capture_failure "$exit_code" "$line" "$command"
+}
+
+on_exit() {
+  local exit_code="$1"
+  if [[ "$exit_code" -ne 0 && "$FAIL_CAPTURED" -eq 0 ]]; then
+    capture_failure "$exit_code" 0 'exit without an ERR trap'
+  fi
+  if [[ "$exit_code" -eq 0 ]]; then
+    rm -rf "$TMP"
+  else
+    printf 'E2E_TEMP_PRESERVED=%s\n' "$TMP" >&2
+  fi
+  return "$exit_code"
+}
+
+trap 'on_error "$?" "$LINENO" "$BASH_COMMAND"' ERR
+trap 'on_exit "$?"' EXIT
 
 fail() {
   printf 'FAIL: %s\n' "$1" >&2
+  capture_failure 1 "${BASH_LINENO[0]}" "fail: $1"
   exit 1
+}
+
+step() {
+  CURRENT_STEP="$1"
+  printf 'STEP_BEGIN time=%s step=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$CURRENT_STEP"
+}
+
+step_done() {
+  printf 'STEP_DONE time=%s step=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1"
 }
 
 pass() {
@@ -118,7 +215,7 @@ anonymous_status() {
 }
 
 wait_ready() {
-  local attempts=0
+  local attempts=0 response health
   until curl --silent --fail "$BASE/health/ready" > "$TMP/ready.json"; do
     attempts=$((attempts + 1))
     [[ "$attempts" -lt 120 ]] || fail "readiness timeout"
@@ -130,6 +227,10 @@ wait_ready() {
     [[ "$attempts" -lt 60 ]] || fail "Docker healthcheck timeout"
     sleep 2
   done
+  response="$(tr -d '\r\n' < "$TMP/ready.json")"
+  health="$("${DOCKER[@]}" inspect --format '{{.State.Health.Status}}' "$NAME")"
+  printf 'READINESS_OK time=%s step=%s http=200 health=%s response=%s\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$CURRENT_STEP" "$health" "$response" | tee -a "$TMP/readiness.log"
 }
 
 wait_state() {
@@ -161,6 +262,50 @@ assert_project_content() {
   grep -q 'second-clone-change' "$directory/docs/nested/file.txt" || fail "second clone change missing"
 }
 
+workhorse_restart_once() {
+  local iteration="$1"
+  step "workhorse-$iteration-pid-before"
+  WORKHORSE_BEFORE="$("${DOCKER[@]}" exec "$NAME" pgrep -f '^gitlab-workhorse ')"
+  printf '%s\n' "$WORKHORSE_BEFORE" > "$TMP/workhorse-before.pid"
+  printf 'WORKHORSE_BEFORE_PID=%s ITERATION=%s\n' "$WORKHORSE_BEFORE" "$iteration"
+
+  step "workhorse-$iteration-stop"
+  printf 'WORKHORSE_STOP_BEGIN time=%s iteration=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$iteration"
+  "${DOCKER[@]}" exec "$NAME" pkill -TERM -f '^gitlab-workhorse '
+  printf 'WORKHORSE_STOP_SENT time=%s iteration=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$iteration"
+
+  step "workhorse-$iteration-readiness"
+  wait_ready
+  "${DOCKER[@]}" exec "$NAME" test -S /var/lib/forteria/run/workhorse.socket
+  step "workhorse-$iteration-pid-after"
+  WORKHORSE_AFTER="$("${DOCKER[@]}" exec "$NAME" pgrep -f '^gitlab-workhorse ')"
+  printf '%s\n' "$WORKHORSE_AFTER" > "$TMP/workhorse-after.pid"
+  printf 'WORKHORSE_AFTER_PID=%s ITERATION=%s\n' "$WORKHORSE_AFTER" "$iteration"
+  [[ -n "$WORKHORSE_BEFORE" && -n "$WORKHORSE_AFTER" && "$WORKHORSE_BEFORE" != "$WORKHORSE_AFTER" ]] || fail "Workhorse did not restart"
+  if "${DOCKER[@]}" exec "$NAME" kill -0 "$WORKHORSE_BEFORE" 2>/dev/null; then
+    fail "old Workhorse PID $WORKHORSE_BEFORE is still running"
+  fi
+
+  step "workhorse-$iteration-git-ls-remote"
+  use_pat alice "$RW_SECRET"
+  touch "$TMP/ls-remote-workhorse-restart.stdout" "$TMP/ls-remote-workhorse-restart.stderr"
+  chmod 600 "$TMP/ls-remote-workhorse-restart.stdout" "$TMP/ls-remote-workhorse-restart.stderr"
+  git -c credential.helper= ls-remote "$BASE/alice/stage1-private.git" \
+    > "$TMP/ls-remote-workhorse-restart.stdout" 2> "$TMP/ls-remote-workhorse-restart.stderr"
+  grep -F "$SECOND_SHA"$'\t'"refs/heads/main" "$TMP/ls-remote-workhorse-restart.stdout" > /dev/null
+  grep -F "$FEATURE_SHA"$'\t'"refs/heads/feature/stage-one" "$TMP/ls-remote-workhorse-restart.stdout" > /dev/null
+  grep -F "$FIRST_SHA"$'\t'"refs/tags/v1.0.0^{}" "$TMP/ls-remote-workhorse-restart.stdout" > /dev/null
+  if "${DOCKER[@]}" exec "$NAME" pgrep -x git > "$TMP/lingering-git.pid"; then
+    fail "lingering Git process after Workhorse restart"
+  fi
+  if "${DOCKER[@]}" logs "$NAME" 2>&1 | grep -F -q -f "$PATTERNS"; then
+    fail "PAT found in container logs during Workhorse restart"
+  fi
+  printf 'WORKHORSE_RESTART_ITERATION_%02d_RESULT=PASS\n' "$iteration"
+  step_done "workhorse-$iteration-git-ls-remote"
+}
+
+step container-start
 printf 'Stage 1 container: %s\n' "$NAME"
 "${DOCKER[@]}" run -d --name "$NAME" \
   --publish "127.0.0.1:$PORT:8080" \
@@ -318,6 +463,8 @@ git -c credential.helper= clone "$BASE/alice/stage1-private.git" "$TMP/after-res
 assert_project_content "$TMP/after-restart" "$SECOND_SHA"
 pass "graceful restart persistence"
 
+step container-recreate
+printf 'RECREATE_BEGIN time=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 "${DOCKER[@]}" stop --time 45 "$NAME" > /dev/null
 "${DOCKER[@]}" rm "$NAME" > /dev/null
 "${DOCKER[@]}" run -d --name "$NAME" \
@@ -325,20 +472,21 @@ pass "graceful restart persistence"
   --volume "$CONFIG_VOLUME:/etc/forteria" \
   --volume "$DATA_VOLUME:/var/lib/forteria" \
   --stop-timeout 45 "$IMAGE" > "$TMP/recreated-container-id"
+printf 'RECREATE_STARTED time=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 wait_ready
 git -c credential.helper= clone "$BASE/alice/stage1-private.git" "$TMP/after-recreate" > "$TMP/clone-recreate.log" 2>&1
 assert_project_content "$TMP/after-recreate" "$SECOND_SHA"
 pass "container recreate on same named volumes"
+step_done container-recreate
 
-WORKHORSE_BEFORE="$("${DOCKER[@]}" exec "$NAME" pgrep -f '^gitlab-workhorse ')"
-"${DOCKER[@]}" exec "$NAME" pkill -TERM -f '^gitlab-workhorse '
-wait_ready
-WORKHORSE_AFTER="$("${DOCKER[@]}" exec "$NAME" pgrep -f '^gitlab-workhorse ')"
-[[ -n "$WORKHORSE_BEFORE" && -n "$WORKHORSE_AFTER" && "$WORKHORSE_BEFORE" != "$WORKHORSE_AFTER" ]] || fail "Workhorse did not restart"
-use_pat alice "$RW_SECRET"
-git -c credential.helper= ls-remote "$BASE/alice/stage1-private.git" > "$TMP/ls-remote-workhorse-restart.log" 2>&1
+WORKHORSE_RESTART_ITERATIONS="${FORTERIA_WORKHORSE_RESTART_ITERATIONS:-1}"
+[[ "$WORKHORSE_RESTART_ITERATIONS" =~ ^[1-9][0-9]*$ ]] || fail "invalid Workhorse restart iteration count"
+for ((iteration = 1; iteration <= WORKHORSE_RESTART_ITERATIONS; iteration++)); do
+  workhorse_restart_once "$iteration"
+done
 pass "Workhorse crash/restart and real Git request"
 
+step post-workhorse-authorization
 create_pat alice stage1-read read_repository 2027-12-31T23:59:59Z
 READ_SECRET="$PAT_SECRET"
 use_pat alice "$READ_SECRET"
@@ -414,9 +562,13 @@ git -c credential.helper= clone "$BASE/alice/stage1-internal.git" "$TMP/internal
 pass "internal project requires authentication"
 
 use_pat alice "$RW_SECRET"
-curl --silent --max-time 0.2 "$BASE/alice/stage1-private.git/info/refs?service=git-upload-pack" > /dev/null 2>&1 || true
+if ! curl --silent --max-time 0.2 "$BASE/alice/stage1-private.git/info/refs?service=git-upload-pack" > /dev/null 2>&1; then
+  printf 'CONNECTION_ABORT_CLIENT_EXIT=EXPECTED\n'
+fi
 sleep 2
-"${DOCKER[@]}" exec "$NAME" sh -c 'test -z "$(pgrep -x git || true)"' || fail "lingering Git process after disconnect"
+if "${DOCKER[@]}" exec "$NAME" pgrep -x git > "$TMP/lingering-git-after-disconnect.pid"; then
+  fail "lingering Git process after disconnect"
+fi
 curl --silent --fail "$BASE/health/ready" > /dev/null
 pass "connection abort leaves ready service and no Git process"
 
