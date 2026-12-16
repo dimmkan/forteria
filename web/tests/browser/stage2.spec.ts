@@ -21,7 +21,12 @@ function watch(page: Page) {
 }
 
 async function registerAPI(page: Page, username: string) {
+  const csrf = await page.request.get("/auth/csrf");
+  expect(csrf.status()).toBe(200);
+  expect(csrf.headers()["cache-control"]).toBe("no-store");
+  const { csrf_token } = await csrf.json();
   const response = await page.request.post("/auth/register", {
+    headers: { "X-CSRF-Token": csrf_token },
     data: {
       username,
       email: `${username}@example.invalid`,
@@ -30,6 +35,7 @@ async function registerAPI(page: Page, username: string) {
     },
   });
   expect(response.status()).toBe(201);
+  await page.context().clearCookies();
 }
 
 for (const width of [1440, 375]) {
@@ -54,9 +60,12 @@ for (const width of [1440, 375]) {
       .fill("browser-fixture-password");
     await page.getByRole("button", { name: "Создать аккаунт" }).click();
     await expect(
-      page.getByText("Аккаунт создан. Теперь можно войти."),
+      page.getByRole("heading", { name: "Добро пожаловать, UI Owner" }),
     ).toBeVisible();
-    await page.getByRole("link", { name: "Вернуться ко входу" }).click();
+    await page.getByRole("button", { name: "Выйти", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "Вход в Forteria" }),
+    ).toBeVisible();
     await page.getByLabel("Username или email").fill(owner);
     await page
       .getByLabel("Пароль", { exact: true })

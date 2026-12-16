@@ -11,7 +11,16 @@ import (
 	"time"
 )
 
-const SessionCookieName = "forteria_session"
+const (
+	SessionCookieName = "forteria_session"
+	PreAuthCookieName = "forteria_pre_auth_session"
+	preAuthSessionTTL = 30 * time.Minute
+)
+
+type PreAuthSession struct {
+	ID        int64
+	ExpiresAt time.Time
+}
 
 type Session struct {
 	ID        int64
@@ -45,6 +54,78 @@ func (s *SessionService) Create(ctx context.Context, userID int64) (Session, str
 		INSERT INTO browser_sessions(user_id, token_digest, csrf_digest, expires_at)
 		VALUES ($1, $2, $3, $4) RETURNING id`, userID, tokenDigest[:], csrfDigest[:], session.ExpiresAt).Scan(&session.ID)
 	return session, token, csrf, err
+}
+
+func (s *SessionService) IssuePreAuth(ctx context.Context, previousToken string) (PreAuthSession, string, string, error) {
+	token, err := opaqueToken("forteria_pre_auth_session_")
+	if err != nil {
+		return PreAuthSession{}, "", "", err
+	}
+	csrf, err := opaqueToken("forteria_csrf_")
+	if err != nil {
+		return PreAuthSession{}, "", "", err
+	}
+	session := PreAuthSession{ExpiresAt: s.now().Add(preAuthSessionTTL)}
+	tokenDigest := sha256.Sum256([]byte(token))
+	csrfDigest := sha256.Sum256([]byte(csrf))
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return PreAuthSession{}, "", "", err
+	}
+	defer tx.Rollback()
+	if previousToken != "" {
+		previousDigest := sha256.Sum256([]byte(previousToken))
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE pre_auth_sessions SET revoked_at = now()
+			WHERE token_digest = $1 AND revoked_at IS NULL`, previousDigest[:]); err != nil {
+			return PreAuthSession{}, "", "", err
+		}
+	}
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO pre_auth_sessions(token_digest, csrf_digest, expires_at)
+		VALUES ($1, $2, $3) RETURNING id`, tokenDigest[:], csrfDigest[:], session.ExpiresAt).Scan(&session.ID)
+	if err != nil {
+		return PreAuthSession{}, "", "", err
+	}
+	return session, token, csrf, tx.Commit()
+}
+
+func (s *SessionService) ConsumePreAuth(ctx context.Context, token, csrf string) error {
+	if token == "" || csrf == "" {
+		return ErrInvalidCredentials
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	tokenDigest := sha256.Sum256([]byte(token))
+	var sessionID int64
+	var stored []byte
+	err = tx.QueryRowContext(ctx, `
+		SELECT id, csrf_digest FROM pre_auth_sessions
+		WHERE token_digest = $1 AND revoked_at IS NULL AND expires_at > now()
+		FOR UPDATE`, tokenDigest[:]).Scan(&sessionID, &stored)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrInvalidCredentials
+	}
+	if err != nil {
+		return err
+	}
+	csrfDigest := sha256.Sum256([]byte(csrf))
+	if !equalDigest(stored, csrfDigest[:]) {
+		return ErrInvalidCredentials
+	}
+	result, err := tx.ExecContext(ctx, `
+		UPDATE pre_auth_sessions SET revoked_at = now(), last_used_at = now()
+		WHERE id = $1 AND revoked_at IS NULL AND expires_at > now()`, sessionID)
+	if err != nil {
+		return err
+	}
+	if count, err := result.RowsAffected(); err != nil || count != 1 {
+		return ErrInvalidCredentials
+	}
+	return tx.Commit()
 }
 
 func (s *SessionService) Authenticate(ctx context.Context, token string) (*Actor, *Session, error) {
@@ -105,7 +186,7 @@ func (s *SessionService) VerifyCSRF(ctx context.Context, sessionID int64, token 
 		return ErrInvalidCredentials
 	}
 	digest := sha256.Sum256([]byte(token))
-	if len(stored) != len(digest) || subtle.ConstantTimeCompare(stored, digest[:]) != 1 {
+	if !equalDigest(stored, digest[:]) {
 		return ErrInvalidCredentials
 	}
 	return nil
@@ -120,7 +201,17 @@ func (s *SessionService) CleanupExpired(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `
 		DELETE FROM browser_sessions
 		WHERE expires_at <= now() OR (revoked_at IS NOT NULL AND revoked_at < now() - interval '30 days')`)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `
+		DELETE FROM pre_auth_sessions
+		WHERE expires_at <= now() OR (revoked_at IS NOT NULL AND revoked_at < now() - interval '30 days')`)
 	return err
+}
+
+func equalDigest(stored, provided []byte) bool {
+	return len(stored) == sha256.Size && len(provided) == sha256.Size && subtle.ConstantTimeCompare(stored, provided) == 1
 }
 
 func opaqueToken(prefix string) (string, error) {

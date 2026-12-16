@@ -41,6 +41,9 @@ func (h *BrowserHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, status, http.StatusText(status))
 		return
 	}
+	if !h.authenticator.AuthorizeRoute(w, r, actor) {
+		return
+	}
 	if r.URL.Path != "/auth/login" && r.URL.Path != "/auth/register" && !h.authenticator.VerifyCSRF(r, actor) {
 		writeAPIError(w, http.StatusForbidden, "403 Invalid CSRF token")
 		return
@@ -49,7 +52,7 @@ func (h *BrowserHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/auth/config" && r.Method == http.MethodGet:
 		writeAPIJSON(w, http.StatusOK, map[string]bool{"signup_enabled": h.signupEnabled})
 	case r.URL.Path == "/auth/register" && r.Method == http.MethodPost:
-		h.register(w, r)
+		h.register(w, r, actor)
 	case r.URL.Path == "/auth/login" && r.Method == http.MethodPost:
 		h.login(w, r, actor)
 	case r.URL.Path == "/auth/logout" && r.Method == http.MethodPost:
@@ -77,9 +80,12 @@ func (h *BrowserHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *BrowserHandler) register(w http.ResponseWriter, r *http.Request) {
+func (h *BrowserHandler) register(w http.ResponseWriter, r *http.Request, previous *auth.Actor) {
 	if !h.signupEnabled {
 		writeAPIError(w, http.StatusForbidden, "403 Sign-up is disabled")
+		return
+	}
+	if !h.consumePreAuth(w, r) {
 		return
 	}
 	var request struct {
@@ -96,10 +102,13 @@ func (h *BrowserHandler) register(w http.ResponseWriter, r *http.Request) {
 		writeUserError(w, err)
 		return
 	}
-	writeAPIJSON(w, http.StatusCreated, user)
+	h.completeAuthentication(w, r, user, http.StatusCreated, "/", previous)
 }
 
 func (h *BrowserHandler) login(w http.ResponseWriter, r *http.Request, previous *auth.Actor) {
+	if !h.consumePreAuth(w, r) {
+		return
+	}
 	var request struct {
 		Login    string `json:"login"`
 		Password string `json:"password"`
@@ -130,20 +139,25 @@ func (h *BrowserHandler) login(w http.ResponseWriter, r *http.Request, previous 
 		return
 	}
 	h.throttle.Reset(throttleKey)
-	if previous != nil && previous.Browser {
-		_ = h.sessions.Revoke(r.Context(), previous.SessionID)
-	}
+	h.completeAuthentication(w, r, user, http.StatusOK, safeLocalNext(request.Next), previous)
+}
+
+func (h *BrowserHandler) completeAuthentication(w http.ResponseWriter, r *http.Request, user auth.User, status int, next string, previous *auth.Actor) {
 	session, token, csrf, err := h.sessions.Create(r.Context(), user.ID)
 	if err != nil {
 		writeAPIError(w, http.StatusServiceUnavailable, "503 Session Unavailable")
 		return
 	}
-	h.setSessionCookie(w, token, session.ExpiresAt, int(time.Until(session.ExpiresAt).Seconds()))
-	writeAPIJSON(w, http.StatusOK, struct {
+	if previous != nil && previous.Browser {
+		_ = h.sessions.Revoke(r.Context(), previous.SessionID)
+	}
+	h.setCookie(w, auth.SessionCookieName, token, session.ExpiresAt, int(time.Until(session.ExpiresAt).Seconds()))
+	h.setCookie(w, auth.PreAuthCookieName, "", time.Unix(1, 0), -1)
+	writeAPIJSON(w, status, struct {
 		auth.User
 		CSRFToken string `json:"csrf_token"`
 		Next      string `json:"next"`
-	}{User: user, CSRFToken: csrf, Next: safeLocalNext(request.Next)})
+	}{User: user, CSRFToken: csrf, Next: next})
 }
 
 func (h *BrowserHandler) logout(w http.ResponseWriter, r *http.Request, actor *auth.Actor) {
@@ -163,19 +177,47 @@ func (h *BrowserHandler) logout(w http.ResponseWriter, r *http.Request, actor *a
 }
 
 func (h *BrowserHandler) csrf(w http.ResponseWriter, r *http.Request, actor *auth.Actor) {
-	if !requireActor(w, actor) {
+	if actor != nil {
+		if !actor.Browser {
+			writeAPIError(w, http.StatusForbidden, "403 Browser session required")
+			return
+		}
+		token, err := h.sessions.NewCSRF(r.Context(), actor.SessionID)
+		if err != nil {
+			writeAPIError(w, http.StatusUnauthorized, "401 Unauthorized")
+			return
+		}
+		h.setCookie(w, auth.PreAuthCookieName, "", time.Unix(1, 0), -1)
+		writeAPIJSON(w, http.StatusOK, map[string]string{"csrf_token": token})
 		return
 	}
-	if !actor.Browser {
-		writeAPIError(w, http.StatusForbidden, "403 Browser session required")
-		return
+	previous := ""
+	if cookie, err := r.Cookie(auth.PreAuthCookieName); err == nil {
+		previous = cookie.Value
 	}
-	token, err := h.sessions.NewCSRF(r.Context(), actor.SessionID)
+	session, credential, token, err := h.sessions.IssuePreAuth(r.Context(), previous)
 	if err != nil {
-		writeAPIError(w, http.StatusUnauthorized, "401 Unauthorized")
+		writeAPIError(w, http.StatusServiceUnavailable, "503 CSRF Unavailable")
 		return
 	}
+	h.setCookie(w, auth.PreAuthCookieName, credential, session.ExpiresAt, int(time.Until(session.ExpiresAt).Seconds()))
 	writeAPIJSON(w, http.StatusOK, map[string]string{"csrf_token": token})
+}
+
+func (h *BrowserHandler) consumePreAuth(w http.ResponseWriter, r *http.Request) bool {
+	cookie, err := r.Cookie(auth.PreAuthCookieName)
+	if err == nil {
+		err = h.sessions.ConsumePreAuth(r.Context(), cookie.Value, r.Header.Get("X-CSRF-Token"))
+	}
+	if errors.Is(err, auth.ErrInvalidCredentials) || errors.Is(err, http.ErrNoCookie) {
+		writeAPIError(w, http.StatusForbidden, "403 Invalid CSRF token")
+		return false
+	}
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 CSRF Unavailable")
+		return false
+	}
+	return true
 }
 
 func (h *BrowserHandler) currentUser(w http.ResponseWriter, r *http.Request, actor *auth.Actor) {
@@ -191,8 +233,12 @@ func (h *BrowserHandler) currentUser(w http.ResponseWriter, r *http.Request, act
 }
 
 func (h *BrowserHandler) setSessionCookie(w http.ResponseWriter, value string, expires time.Time, maxAge int) {
+	h.setCookie(w, auth.SessionCookieName, value, expires, maxAge)
+}
+
+func (h *BrowserHandler) setCookie(w http.ResponseWriter, name, value string, expires time.Time, maxAge int) {
 	http.SetCookie(w, &http.Cookie{
-		Name: auth.SessionCookieName, Value: value, Path: "/", Expires: expires, MaxAge: maxAge,
+		Name: name, Value: value, Path: "/", Expires: expires, MaxAge: maxAge,
 		HttpOnly: true, Secure: h.secureCookies, SameSite: http.SameSiteLaxMode,
 	})
 }

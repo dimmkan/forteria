@@ -52,6 +52,36 @@ func (a *Authenticator) Authenticate(r *http.Request) (*auth.Actor, int) {
 	return actor, 0
 }
 
+func (a *Authenticator) AuthorizeRoute(w http.ResponseWriter, r *http.Request, actor *auth.Actor) bool {
+	if actor == nil || actor.Browser {
+		return true
+	}
+	if r.Method == http.MethodGet && repositoryPATReadRoute(r.URL.Path) && actor.CanReadRepository() {
+		return true
+	}
+	writeAPIError(w, http.StatusForbidden, "insufficient_scope")
+	return false
+}
+
+func repositoryPATReadRoute(requestPath string) bool {
+	_, route, ok := repositoryRoute(requestPath)
+	if !ok {
+		return false
+	}
+	switch route {
+	case "branches", "tags", "tree", "commits":
+		return true
+	}
+	if strings.HasPrefix(route, "commits/") && validSinglePathPart(strings.TrimPrefix(route, "commits/")) {
+		return true
+	}
+	if strings.HasPrefix(route, "files/") && strings.HasSuffix(route, "/raw") {
+		filePath := strings.TrimSuffix(strings.TrimPrefix(route, "files/"), "/raw")
+		return validRepositoryPath(filePath, false)
+	}
+	return false
+}
+
 func (a *Authenticator) VerifyCSRF(r *http.Request, actor *auth.Actor) bool {
 	if actor == nil || !actor.Browser || !isMutating(r.Method) {
 		return true

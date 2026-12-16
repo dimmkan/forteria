@@ -44,6 +44,9 @@ func (h *RepositoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, statusCode, http.StatusText(statusCode))
 		return
 	}
+	if !h.authenticator.AuthorizeRoute(w, r, actor) {
+		return
+	}
 	project, err := h.projects.FindByID(r.Context(), projectID)
 	if err != nil {
 		writeAPIError(w, http.StatusNotFound, "404 Project Not Found")

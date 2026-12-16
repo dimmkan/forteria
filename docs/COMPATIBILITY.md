@@ -10,7 +10,7 @@ Baseline: GitLab CE source `19.6.3`, см. [UPSTREAM.md](UPSTREAM.md). Матр�
 |---|---|---|---|---|
 | `GET /health/live` | Forteria technical contract | verified | Не GitLab API | Go unit + real HTTP + Docker |
 | `GET /health/ready` | Forteria technical contract | verified | PostgreSQL/Gitaly/Workhorse statuses | Real dependencies + Docker healthcheck |
-| Personal Access Tokens | `doc/api/personal_access_tokens.md` | foundation | Только `forteriactl`; SHA-256 digest, expiration/revocation, read/write scopes | Real Git + negative PAT matrix |
+| Personal Access Tokens | `doc/api/personal_access_tokens.md` | foundation | Только `forteriactl`; SHA-256 digest, expiration/revocation, repository-only read/write scopes; general API default deny | Real Git + repository reads + negative PAT route/DB matrix |
 | Projects create/get/delete | `lib/api/projects.rb` | foundation | Только `forteriactl`, personal namespace, owner membership; REST CRUD отсутствует | Real Gitaly/PostgreSQL lifecycle, deterministic concurrent CLI/reconciler create/delete, in-flight create/delete RPC cancellation with advisory-lock/backend cleanup and reconcile, 20 regular + 20 race stress iterations, restart/recreate |
 | `GET /projects/:id/repository/branches` | `lib/api/branches.rb`, `lib/api/entities/branch.rb` | foundation | Read only; numeric ID; `page`, `per_page`, `page_token`; без search/sort; `merged/protected` и protection flags фиксированы; relative `web_url` | Real branches/default + pagination bounds |
 | `GET /projects/:id/repository/tags` | `lib/api/tags.rb`, `lib/api/entities/tag.rb` | foundation | Read only; без search/sort/version; releases всегда `null`; relative DTO subset | Real lightweight/annotated tag |
@@ -22,7 +22,7 @@ Baseline: GitLab CE source `19.6.3`, см. [UPSTREAM.md](UPSTREAM.md). Матр�
 | `/api/v4/internal/allowed` | `lib/api/internal/base.rb`, Gitaly `internal/gitlab/http_client.go` | verified | Loopback + `Gitlab-Shell-Api-Request`; повторная membership и canonical relative_path проверка | Real receive-pack + public NGINX 404 |
 | `/api/v4/internal/pre_receive` | те же sources | verified | Возвращает только `reference_counter_increased`; reference counters следующих этапов отсутствуют | Real push |
 | `/api/v4/internal/post_receive` | те же sources | verified | `reference_counter_decreased` и empty messages; async jobs отсутствуют | Real push |
-| `POST /auth/register`, `/auth/login`, `/auth/logout`; `GET /auth/csrf`, `/auth/config` | `app/controllers/registrations_controller.rb`, `sessions_controller.rb`, `application_controller.rb` | foundation | Forteria-specific JSON auth; opaque DB sessions, Argon2id, CSRF, throttling; email confirmation/reset/2FA/OAuth/LDAP/remember-me отсутствуют | Real HTTP security matrix |
+| `POST /auth/register`, `/auth/login`, `/auth/logout`; `GET /auth/csrf`, `/auth/config` | `app/controllers/registrations_controller.rb`, `sessions_controller.rb`, `application_controller.rb` | foundation | Forteria-specific JSON auth; opaque DB sessions, Argon2id, одноразовый pre-auth CSRF и rotation; email confirmation/reset/2FA/OAuth/LDAP/remember-me отсутствуют | Real HTTP negative/rotation/cleanup matrix + browser |
 | `GET /api/v4/user` | `lib/api/users.rb`, `lib/api/entities/user.rb` | foundation | Текущий пользователь; DTO subset + personal `namespace_id`; admin/profile fields отсутствуют | Real HTTP current-user/reload |
 | `GET /api/v4/namespaces` | `lib/api/namespaces.rb` | foundation | Только personal/group namespaces, доступные для project creation | Real HTTP + project create |
 | Groups list/create/get/update/delete/subgroups/projects | `lib/api/groups.rb`, `app/models/namespace.rb`, `group.rb` | foundation | Numeric IDs; DTO/pagination/filter subset; только empty immediate delete; transfer, shares, delayed deletion и redirects отсутствуют | Real PostgreSQL/API hierarchy/rename/concurrency |
@@ -32,7 +32,24 @@ Baseline: GitLab CE source `19.6.3`, см. [UPSTREAM.md](UPSTREAM.md). Матр�
 
 Все repository read endpoints используют только official Gitaly RPC. Private project скрывается как 404 для authenticated unauthorized actor и anonymous API caller. Git HTTP missing/invalid credentials возвращает 401 и `WWW-Authenticate` без token details. Pack/blob payloads не буферизуются целиком в Go.
 
-Browser sessions используют HttpOnly cookie и не принимаются Git HTTP/internal API. Cookie mutations требуют `X-CSRF-Token`; PAT requests его не требуют. Query-string PAT/session отклоняются. `next` ограничен локальным path. Production требует Secure cookie, local HTTP возможен только при explicit `FORTERIA_ENV=development` и `FORTERIA_SECURE_COOKIES=false`.
+Browser sessions используют HttpOnly cookie и не принимаются Git HTTP/internal API. Cookie mutations требуют `X-CSRF-Token`; PAT requests его не требуют. Anonymous `/auth/csrf` выдаёт отдельный pre-auth credential без user identity; login/register требуют связанный token, одноразово отзывают credential и возвращают новую authenticated session + CSRF. Registration сразу создаёт authenticated browser session. Query-string PAT/session отклоняются. `next` ограничен локальным path. Production требует Secure cookie, local HTTP возможен только при explicit `FORTERIA_ENV=development` и `FORTERIA_SECURE_COOKIES=false`.
+
+### Route / authentication / scope security policy
+
+| Route / operation | Browser session | `read_repository` PAT | `write_repository` PAT | Anonymous |
+|---|---|---|---|---|
+| `GET /api/v4/projects/:id/repository/{branches,tags,tree,commits}`, commit/raw file | CSRF не требуется; role/visibility | Разрешено с role/visibility | Разрешено с role/visibility | Только public repository |
+| Git `upload-pack` (fetch/clone/pull) | Cookie не принимается | Разрешено с role/visibility | Разрешено с role/visibility | Только public repository |
+| Git `receive-pack` (push) | Cookie не принимается | `403`/Git denial | Разрешено с Developer+ и role policy | `401` |
+| `GET /auth/config`, anonymous `GET /auth/csrf` | Разрешено; authenticated CSRF rotation | `403 insufficient_scope` при PAT header | `403 insufficient_scope` при PAT header | Разрешено, no-store |
+| `POST /auth/register`, `/auth/login` | Требуется одноразовый pre-auth cookie + CSRF | `403 insufficient_scope` | `403 insufficient_scope` | Только валидная pre-auth связка |
+| `GET /api/v4/user`, `/namespaces`; groups read/list | Role/visibility rules | `403 insufficient_scope` | `403 insufficient_scope` | Только публичные group reads, где предусмотрено |
+| Group create/update/delete и group membership list/add/update/remove | CSRF + Owner/role policy | `403 insufficient_scope` | `403 insufficient_scope` | `401` для protected routes |
+| Project create и project membership list/add/update/remove | CSRF + namespace/role policy | `403 insufficient_scope` | `403 insufficient_scope` | `401` |
+| `POST /auth/logout` и другие cookie mutations | Authenticated session + CSRF | `403 insufficient_scope` | `403 insufficient_scope` | `401` |
+| Новый general API route | CSRF/role policy | Default deny `403 insufficient_scope` | Default deny `403 insufficient_scope` | Собственная authentication policy |
+
+Scope check выполняется сразу после authentication и до resource lookup/mutation. Невалидный/отсутствующий PAT остаётся `401`; authenticated PAT с недостаточным scope получает безопасный `403` с `{"message":"insufficient_scope"}`. Добавления `api`/`read_api` в этом этапе нет.
 
 Namespace paths используют baseline-compatible ASCII subset; Unicode namespace path отклоняется. Username/email/root/full paths и sibling paths уникальны case-insensitively. Максимум 20 ancestors соответствует baseline. Group rename обновляет descendants атомарно, сохраняет immutable repository path и не создаёт redirects: старый logical URL прекращает работать. Parent transfer, nonempty delete, delayed deletion, inherited/member-all endpoints и group shares не реализованы.
 

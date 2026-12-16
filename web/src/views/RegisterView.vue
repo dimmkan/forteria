@@ -7,14 +7,7 @@
         Регистрация новых пользователей отключена администратором.
       </BaseAlert>
       <BaseAlert v-if="error" variant="danger">{{ error }}</BaseAlert>
-      <BaseAlert v-if="success" variant="success">
-        Аккаунт создан. Теперь можно войти.
-      </BaseAlert>
-      <form
-        v-if="!disabled && !success"
-        class="form-stack"
-        @submit.prevent="submit"
-      >
+      <form v-if="!disabled" class="form-stack" @submit.prevent="submit">
         <BaseInput
           id="name"
           v-model="form.name"
@@ -59,7 +52,7 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import BaseAlert from "../components/BaseAlert.vue";
 import BaseButton from "../components/BaseButton.vue";
 import BaseInput from "../components/BaseInput.vue";
@@ -67,10 +60,10 @@ import { api } from "../api";
 import { useAuthStore } from "../stores/auth";
 
 const auth = useAuthStore();
+const router = useRouter();
 const form = reactive({ name: "", username: "", email: "", password: "" });
 const loading = ref(false);
 const disabled = ref(false);
-const success = ref(false);
 const error = ref("");
 
 onMounted(async () => {
@@ -82,8 +75,8 @@ async function submit() {
   error.value = "";
   loading.value = true;
   try {
-    await auth.register(form);
-    success.value = true;
+    const next = await auth.register(form);
+    await router.push(next);
   } catch (cause) {
     error.value =
       cause instanceof Error ? cause.message : "Не удалось создать аккаунт";

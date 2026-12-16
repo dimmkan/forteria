@@ -57,7 +57,14 @@ describe("browser auth store", () => {
       .spyOn(globalThis, "fetch")
       .mockImplementation(async (input, init) => {
         const url = String(input);
-        if (url === "/auth/login") return response(user);
+        if (url === "/auth/csrf")
+          return response({ csrf_token: "pre-auth-csrf" });
+        if (url === "/auth/login") {
+          expect(new Headers(init?.headers).get("X-CSRF-Token")).toBe(
+            "pre-auth-csrf",
+          );
+          return response(user);
+        }
         if (url === "/auth/logout") {
           expect(new Headers(init?.headers).get("X-CSRF-Token")).toBe(
             "new-csrf",
@@ -72,6 +79,63 @@ describe("browser auth store", () => {
     ).resolves.toBe("/groups");
     await auth.logout();
     expect(auth.user).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("rotates pre-auth and authenticated CSRF on registration", async () => {
+    const user = {
+      id: 1,
+      username: "alice",
+      email: "a@example.com",
+      name: "Alice",
+      state: "active",
+      namespace_id: 1,
+      csrf_token: "authenticated-csrf",
+      next: "/groups",
+    };
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input, init) => {
+        const url = String(input);
+        if (url === "/auth/csrf")
+          return response({ csrf_token: "registration-csrf" });
+        if (url === "/auth/register") {
+          expect(new Headers(init?.headers).get("X-CSRF-Token")).toBe(
+            "registration-csrf",
+          );
+          return response(user, 201);
+        }
+        throw new Error(`unexpected ${url}`);
+      });
+    const auth = useAuthStore();
+    await expect(
+      auth.register({
+        username: "alice",
+        email: "a@example.com",
+        name: "Alice",
+        password: "secret-password",
+      }),
+    ).resolves.toBe("/groups");
+    expect(auth.user?.username).toBe("alice");
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a rejected pre-auth CSRF attempt", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) => {
+        const url = String(input);
+        if (url === "/auth/csrf")
+          return response({ csrf_token: "single-use-csrf" });
+        if (url === "/auth/login")
+          return response({ message: "403 Invalid CSRF token" }, 403);
+        throw new Error(`unexpected ${url}`);
+      });
+    const auth = useAuthStore();
+    await expect(auth.login("alice", "secret-password")).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(auth.user).toBeNull();
   });
 });

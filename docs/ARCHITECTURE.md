@@ -60,14 +60,15 @@ sequenceDiagram
   participant N as NGINX
   participant A as Go auth/httpapi
   participant P as PostgreSQL
-  U->>N: GET /auth/login + CSRF token
+  U->>N: GET /auth/csrf
   N->>A: forward
-  A->>U: login form, CSRF cookie/token
-  U->>A: POST /auth/login (credentials, CSRF)
-  A->>P: user + Argon2id hash lookup
-  A->>A: verify password, rotate session ID
-  A->>P: store hash(random opaque session)
-  A-->>U: HttpOnly Secure SameSite=Lax cookie + redirect
+  A->>P: store digest(random pre-auth session + CSRF), expiration
+  A-->>U: HttpOnly pre-auth cookie + CSRF token, no-store
+  U->>A: POST /auth/login (credentials, pre-auth cookie, CSRF)
+  A->>P: atomically consume pre-auth credential; user + Argon2id lookup
+  A->>A: verify password, rotate to authenticated session and new CSRF
+  A->>P: revoke pre-auth + store hash(random authenticated session/CSRF)
+  A-->>U: new HttpOnly Secure SameSite=Lax cookie + user DTO + CSRF
 ```
 
 ### Create nested group

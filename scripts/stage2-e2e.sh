@@ -22,8 +22,9 @@ touch "$PATTERNS"
 chmod 600 "$PATTERNS"
 FAIL_DIR="${FORTERIA_E2E_FAILURE_DIR:-$ROOT/.cache/stage2-e2e-failures/$RUN_ID}"
 CURRENT_STEP=bootstrap
-TEST_PASSWORD='stage2-fixture-password'
-declare -A USER_IDS PAT_SECRETS
+TEST_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+declare -A USER_IDS PAT_SECRETS SCOPED_PATS
+printf '%s\n' "$TEST_PASSWORD" >> "$PATTERNS"
 
 sanitize() {
   sed -E -e 's/forteria_(pat|session|csrf)_[A-Za-z0-9._-]+/<redacted>/g' \
@@ -82,23 +83,60 @@ call() {
   curl --disable "${args[@]}" "$BASE$url"
 }
 
+issue_pre_auth() {
+  local key="$1" status token credential
+  status="$(curl --disable --silent --show-error -b "$TMP/$key.cookies" -c "$TMP/$key.cookies" \
+    --dump-header "$TMP/$key.preauth.headers" --output "$TMP/$key.preauth.json" --write-out '%{http_code}' "$BASE/auth/csrf")"
+  [[ "$status" == 200 ]] || fail "pre-auth CSRF issue for $key returned $status"
+  grep -Eiq '^Cache-Control: no-store' "$TMP/$key.preauth.headers" || fail "pre-auth CSRF response is cacheable"
+  token="$(json_string csrf_token < "$TMP/$key.preauth.json")"
+  credential="$(awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/$key.cookies" | tail -n 1)"
+  [[ "$token" == forteria_csrf_* && "$credential" == forteria_pre_auth_session_* ]] || fail "pre-auth credential issue"
+  printf '%s\n%s\n' "$token" "$credential" >> "$PATTERNS"
+}
+
+register_values() {
+  local key="$1" username="$2" email="$3" password="$4" output="$5"
+  printf '{"username":"%s","email":"%s","name":"%s","password":"%s"}' \
+    "$username" "$email" "$username" "$password" > "$TMP/$key.register-payload.json"
+  chmod 600 "$TMP/$key.register-payload.json"
+  issue_pre_auth "$key"
+  cp "$TMP/$key.preauth.json" "$TMP/$key.consumed-preauth.json"
+  cp "$TMP/$key.cookies" "$TMP/$key.consumed-preauth.cookies"
+  curl --disable --silent --show-error -b "$TMP/$key.cookies" -c "$TMP/$key.cookies" \
+    --dump-header "$TMP/$key.register.headers" --output "$output" --write-out '%{http_code}' \
+    -H "X-CSRF-Token: $(json_string csrf_token < "$TMP/$key.preauth.json")" \
+    -H 'Content-Type: application/json' --data-binary "@$TMP/$key.register-payload.json" "$BASE/auth/register"
+}
+
 register() {
   local user="$1" status
-  status="$(call anonymous POST /auth/register "{\"username\":\"$user\",\"email\":\"$user@example.invalid\",\"name\":\"${user^}\",\"password\":\"$TEST_PASSWORD\"}" "$TMP/$user.register.json")"
+  status="$(register_values "$user" "$user" "$user@example.invalid" "$TEST_PASSWORD" "$TMP/$user.register.json")"
   [[ "$status" == 201 ]] || fail "register $user returned $status"
   USER_IDS[$user]="$(json_number id < "$TMP/$user.register.json")"
+  awk -F '\t' '/forteria_session/{print $NF}' "$TMP/$user.cookies" | tail -n 1 >> "$PATTERNS"
+  json_string csrf_token < "$TMP/$user.register.json" >> "$PATTERNS"
+}
+
+login_values() {
+  local key="$1" login_name="$2" password="$3" next="$4" output="$5"
+  printf '{"login":"%s","password":"%s","next":"%s"}' "$login_name" "$password" "$next" > "$TMP/$key.login-payload.json"
+  chmod 600 "$TMP/$key.login-payload.json"
+  issue_pre_auth "$key"
+  curl --disable --silent --show-error -b "$TMP/$key.cookies" -c "$TMP/$key.cookies" \
+    --dump-header "$TMP/$key.login.headers" --output "$output" --write-out '%{http_code}' \
+    -H "X-CSRF-Token: $(json_string csrf_token < "$TMP/$key.preauth.json")" \
+    -H 'Content-Type: application/json' --data-binary "@$TMP/$key.login-payload.json" "$BASE/auth/login"
 }
 
 login() {
-  local user="$1" next="${2:-/groups}" status
-  status="$(curl --disable --silent --show-error -b "$TMP/$user.cookies" -c "$TMP/$user.cookies" \
-    --dump-header "$TMP/$user.login.headers" --output "$TMP/$user.login.json" --write-out '%{http_code}' \
-    -H 'Content-Type: application/json' --data "{\"login\":\"$user\",\"password\":\"$TEST_PASSWORD\",\"next\":\"$next\"}" "$BASE/auth/login")"
+  local user="$1" next="${2:-/groups}" status token csrf
+  status="$(login_values "$user" "$user" "$TEST_PASSWORD" "$next" "$TMP/$user.login.json")"
   [[ "$status" == 200 ]] || fail "login $user returned $status"
-  json_string forteria_session < "$TMP/$user.cookies" >/dev/null 2>&1 || true
-  local token
   token="$(awk -F '\t' '/forteria_session/{print $NF}' "$TMP/$user.cookies" | tail -n 1)"
-  [[ -n "$token" ]] && printf '%s\n' "$token" >> "$PATTERNS"
+  csrf="$(json_string csrf_token < "$TMP/$user.login.json")"
+  [[ -n "$token" && "$csrf" == forteria_csrf_* ]] || fail "authenticated session credentials missing"
+  printf '%s\n%s\n' "$token" "$csrf" >> "$PATTERNS"
 }
 
 new_pat() {
@@ -108,6 +146,15 @@ new_pat() {
   PAT_SECRETS[$user]="$(json_string token < "$output")"
   [[ "${PAT_SECRETS[$user]}" == forteria_pat_* ]] || fail "PAT creation for $user"
   printf '%s\n' "${PAT_SECRETS[$user]}" >> "$PATTERNS"
+}
+
+new_scoped_pat() {
+  local key="$1" user="$2" scopes="$3" output="$TMP/$key.pat.json"
+  ctl pat create --user "$user" --name "$key" --scopes "$scopes" --expires-at 2027-12-31T23:59:59Z > "$output"
+  chmod 600 "$output"
+  SCOPED_PATS[$key]="$(json_string token < "$output")"
+  [[ "${SCOPED_PATS[$key]}" == forteria_pat_* ]] || fail "PAT creation for $key"
+  printf '%s\n' "${SCOPED_PATS[$key]}" >> "$PATTERNS"
 }
 
 pat_call() {
@@ -147,16 +194,64 @@ step fresh-install
 wait_ready "$BASE" "$NAME"
 pass "fresh all-in-one install and readiness"
 
+step pre-auth-csrf-security
+printf '{"username":"csrfnegative","email":"csrfnegative@example.invalid","name":"CSRF Negative","password":"%s"}' "$TEST_PASSWORD" > "$TMP/csrf-register-payload.json"
+printf '{"login":"csrfnegative","password":"%s","next":"/groups"}' "$TEST_PASSWORD" > "$TMP/csrf-login-payload.json"
+chmod 600 "$TMP/csrf-register-payload.json" "$TMP/csrf-login-payload.json"
+issue_pre_auth anonymous
+grep -Eiq 'HttpOnly' "$TMP/anonymous.preauth.headers" || fail "pre-auth cookie lacks HttpOnly"
+grep -Eiq 'SameSite=Lax' "$TMP/anonymous.preauth.headers" || fail "pre-auth cookie lacks SameSite=Lax"
+grep -Eiq 'Path=/' "$TMP/anonymous.preauth.headers" || fail "pre-auth cookie lacks Path=/"
+if grep -Eiq 'Secure' "$TMP/anonymous.preauth.headers"; then fail "development pre-auth cookie unexpectedly Secure"; fi
+status="$(curl --disable --silent -b "$TMP/anonymous.cookies" --output "$TMP/preauth-user.json" --write-out '%{http_code}' "$BASE/api/v4/user")"
+[[ "$status" == 401 ]] || fail "pre-auth cookie authorized current user"
+status="$(curl --disable --silent -b "$TMP/anonymous.cookies" -H "X-CSRF-Token: $(json_string csrf_token < "$TMP/anonymous.preauth.json")" \
+  -H 'Content-Type: application/json' --data '{"name":"Preauth","path":"preauth-denied"}' --output "$TMP/preauth-group.json" --write-out '%{http_code}' "$BASE/api/v4/groups")"
+[[ "$status" == 401 ]] || fail "pre-auth cookie authorized protected group mutation"
+status="$(curl --disable --silent -b "$TMP/anonymous.cookies" --output "$TMP/preauth-git.json" --write-out '%{http_code}' "$BASE/private/probe.git/info/refs?service=git-upload-pack")"
+[[ "$status" == 401 ]] || fail "pre-auth cookie authorized Git HTTP"
+[[ "$(call anonymous POST /auth/register '' "$TMP/register-no-csrf.json")" == 403 ]] || fail "register without CSRF and body accepted"
+status="$(curl --disable --silent -H 'Content-Type: application/json' --data-binary "@$TMP/csrf-register-payload.json" --output "$TMP/register-no-session.json" --write-out '%{http_code}' "$BASE/auth/register")"
+[[ "$status" == 403 ]] || fail "register without pre-auth session accepted"
+status="$(curl --disable --silent -H 'Content-Type: application/json' --data-binary "@$TMP/csrf-login-payload.json" --output "$TMP/login-no-csrf.json" --write-out '%{http_code}' "$BASE/auth/login")"
+[[ "$status" == 403 ]] || fail "login without CSRF accepted"
+issue_pre_auth invalid
+status="$(curl --disable --silent -b "$TMP/invalid.cookies" -H 'X-CSRF-Token: invalid' -H 'Content-Type: application/json' --data-binary "@$TMP/csrf-register-payload.json" --output "$TMP/register-invalid.json" --write-out '%{http_code}' "$BASE/auth/register")"
+[[ "$status" == 403 ]] || fail "invalid pre-auth CSRF accepted"
+status="$(curl --disable --silent -H "X-CSRF-Token: $(json_string csrf_token < "$TMP/anonymous.preauth.json")" -H 'Content-Type: application/json' --data-binary "@$TMP/csrf-login-payload.json" --output "$TMP/login-token-only.json" --write-out '%{http_code}' "$BASE/auth/login")"
+[[ "$status" == 403 ]] || fail "CSRF token without pre-auth session accepted"
+issue_pre_auth missing
+status="$(curl --disable --silent -b "$TMP/missing.cookies" -H 'Content-Type: application/json' --data-binary "@$TMP/csrf-login-payload.json" --output "$TMP/login-session-only.json" --write-out '%{http_code}' "$BASE/auth/login")"
+[[ "$status" == 403 ]] || fail "pre-auth session without CSRF accepted"
+issue_pre_auth mismatched
+status="$(curl --disable --silent -b "$TMP/mismatched.cookies" -H "X-CSRF-Token: $(json_string csrf_token < "$TMP/anonymous.preauth.json")" -H 'Content-Type: application/json' --data-binary "@$TMP/csrf-login-payload.json" --output "$TMP/login-mismatch.json" --write-out '%{http_code}' "$BASE/auth/login")"
+[[ "$status" == 403 ]] || fail "mismatched pre-auth CSRF accepted"
+[[ "$(psql -tAc "SELECT count(*) FROM users WHERE username='csrfnegative'")" == 0 ]] || fail "CSRF-negative registration created a user"
+[[ "$(psql -tAc "SELECT count(*) FROM browser_sessions")" == 0 ]] || fail "CSRF-negative requests created authenticated sessions"
+pass "anonymous CSRF issue, no-store, negative matrix and pre-auth isolation"
+
 step registration-auth
 for user in owner guest reporter developer maintainer outsider sibling projectuser expiry; do register "$user"; done
+printf '{"login":"owner","password":"%s","next":"/groups"}' "$TEST_PASSWORD" > "$TMP/replay-login-payload.json"
+chmod 600 "$TMP/replay-login-payload.json"
+OWNER_SESSIONS_BEFORE="$(psql -tAc "SELECT count(*) FROM browser_sessions b JOIN users u ON u.id=b.user_id WHERE u.username='owner'")"
+status="$(curl --disable --silent -b "$TMP/owner.consumed-preauth.cookies" \
+  -H "X-CSRF-Token: $(json_string csrf_token < "$TMP/owner.consumed-preauth.json")" -H 'Content-Type: application/json' \
+  --data-binary "@$TMP/replay-login-payload.json" --output "$TMP/preauth-replay.json" --write-out '%{http_code}' "$BASE/auth/login")"
+[[ "$status" == 403 ]] || fail "consumed pre-auth credential was reusable"
+[[ "$(psql -tAc "SELECT count(*) FROM browser_sessions b JOIN users u ON u.id=b.user_id WHERE u.username='owner'")" == "$OWNER_SESSIONS_BEFORE" ]] || fail "pre-auth replay created an authenticated session"
+OLD_PREAUTH="$(awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/owner.consumed-preauth.cookies" | tail -n 1)"
+OLD_PREAUTH_DIGEST="$(printf '%s' "$OLD_PREAUTH" | sha256sum | awk '{print $1}')"
+[[ "$(psql -tAc "SELECT revoked_at IS NOT NULL FROM pre_auth_sessions WHERE token_digest=decode('$OLD_PREAUTH_DIGEST','hex')")" == t ]] || fail "consumed pre-auth session was not revoked"
+[[ "$(psql -tAc "SELECT count(*) FROM pre_auth_sessions WHERE octet_length(token_digest)<>32 OR octet_length(csrf_digest)<>32")" == 0 ]] || fail "pre-auth secrets are not SHA-256 digests"
 login owner
 [[ "$(call owner GET /api/v4/user '' "$TMP/current.json")" == 200 ]] || fail "current user"
 grep -q '"username":"owner"' "$TMP/current.json" || fail "current user identity"
-[[ "$(call anonymous POST /auth/login '{"login":"owner","password":"wrong-password"}' "$TMP/wrong.json")" == 401 ]] || fail "wrong password status"
-[[ "$(call anonymous POST /auth/login '{"login":"missing-user","password":"wrong-password"}' "$TMP/missing.json")" == 401 ]] || fail "missing login status"
+[[ "$(login_values wrong owner wrong-password /groups "$TMP/wrong.json")" == 401 ]] || fail "wrong password status"
+[[ "$(login_values missing missing-user wrong-password /groups "$TMP/missing.json")" == 401 ]] || fail "missing login status"
 cmp "$TMP/wrong.json" "$TMP/missing.json" || fail "login errors disclose account existence"
-[[ "$(call anonymous POST /auth/register '{"username":"OWNER","email":"other@example.invalid","name":"Duplicate","password":"stage2-fixture-password"}' "$TMP/duplicate-user.json")" == 409 ]] || fail "case-insensitive username conflict"
-[[ "$(call anonymous POST /auth/register '{"username":"other-user","email":"OWNER@example.invalid","name":"Duplicate","password":"stage2-fixture-password"}' "$TMP/duplicate-email.json")" == 409 ]] || fail "case-insensitive email conflict"
+[[ "$(register_values duplicate-user OWNER other@example.invalid "$TEST_PASSWORD" "$TMP/duplicate-user.json")" == 409 ]] || fail "case-insensitive username conflict"
+[[ "$(register_values duplicate-email other-user OWNER@example.invalid "$TEST_PASSWORD" "$TMP/duplicate-email.json")" == 409 ]] || fail "case-insensitive email conflict"
 grep -Eiq 'HttpOnly' "$TMP/owner.login.headers"
 grep -Eiq 'SameSite=Lax' "$TMP/owner.login.headers"
 grep -Eiq 'Path=/' "$TMP/owner.login.headers"
@@ -337,17 +432,75 @@ RENAMED_RELATIVE="$(ctl project get --id "$PROJECT_ID" | json_string relative_pa
 [[ "$(psql -tAc "SELECT full_path FROM namespaces WHERE id=$NESTED_ID")" == engineering-renamed/backend/services ]] || fail "descendant full_path not renamed"
 pass "atomic descendant rename, new Git URL and immutable repository"
 
-step pat-api-and-persistence
-[[ "$(pat_call "${PAT_SECRETS[owner]}" POST /api/v4/groups '{"name":"PAT Group","path":"pat-group","visibility":"private"}' "$TMP/pat-group.json")" == 201 ]] || fail "PAT API mutation without CSRF"
+step pat-scope-policy-and-persistence
+[[ "$(call owner POST /api/v4/projects/$PROJECT_ID/members '{"username":"outsider","access_level":20}' "$TMP/browser-project-member.json")" == 201 ]] || fail "browser project membership control"
+new_scoped_pat owner-read owner read_repository
+new_scoped_pat owner-write owner write_repository
+assert_scope_denied() {
+  local label="$1" token="$2" method="$3" path="$4" body="$5" status
+  status="$(pat_call "$token" "$method" "$path" "$body" "$TMP/$label.json")"
+  [[ "$status" == 403 ]] || fail "$label returned $status instead of 403"
+  grep -q '"message":"insufficient_scope"' "$TMP/$label.json" || fail "$label did not return safe insufficient_scope"
+}
+for scope in read write; do
+  token="${SCOPED_PATS[owner-$scope]}"
+  BEFORE="$(psql -tAc "SELECT (SELECT count(*) FROM namespaces)||'|'||(SELECT count(*) FROM group_members)||'|'||(SELECT count(*) FROM projects)||'|'||(SELECT count(*) FROM project_members)")"
+  GUEST_ROLE_BEFORE="$(psql -tAc "SELECT access_level FROM group_members WHERE namespace_id=$ROOT_ID AND user_id=${USER_IDS[guest]}")"
+  assert_scope_denied "$scope-user" "$token" GET /api/v4/user ''
+  assert_scope_denied "$scope-namespaces" "$token" GET /api/v4/namespaces ''
+  assert_scope_denied "$scope-groups-list" "$token" GET /api/v4/groups ''
+  assert_scope_denied "$scope-group-create" "$token" POST /api/v4/groups '{"name":"Denied","path":"pat-'$scope'-denied","visibility":"private"}'
+  assert_scope_denied "$scope-group-update" "$token" PUT /api/v4/groups/$ROOT_ID '{"name":"Denied"}'
+  assert_scope_denied "$scope-group-delete" "$token" DELETE /api/v4/groups/$ROOT_ID ''
+  assert_scope_denied "$scope-group-members-list" "$token" GET /api/v4/groups/$ROOT_ID/members ''
+  assert_scope_denied "$scope-group-member-add" "$token" POST /api/v4/groups/$ROOT_ID/members '{"username":"sibling","access_level":20}'
+  assert_scope_denied "$scope-group-member-update" "$token" PUT /api/v4/groups/$ROOT_ID/members/${USER_IDS[guest]} '{"access_level":30}'
+  assert_scope_denied "$scope-group-member-remove" "$token" DELETE /api/v4/groups/$ROOT_ID/members/${USER_IDS[guest]} ''
+  assert_scope_denied "$scope-project-create" "$token" POST /api/v4/projects '{"namespace_id":'$NESTED_ID',"name":"Denied","path":"pat-'$scope'-denied","visibility":"private"}'
+  assert_scope_denied "$scope-project-members-list" "$token" GET /api/v4/projects/$PROJECT_ID/members ''
+  assert_scope_denied "$scope-project-member-add" "$token" POST /api/v4/projects/$PROJECT_ID/members '{"username":"sibling","access_level":20}'
+  assert_scope_denied "$scope-project-member-update" "$token" PUT /api/v4/projects/$PROJECT_ID/members/${USER_IDS[outsider]} '{"access_level":30}'
+  assert_scope_denied "$scope-project-member-remove" "$token" DELETE /api/v4/projects/$PROJECT_ID/members/${USER_IDS[outsider]} ''
+  AFTER="$(psql -tAc "SELECT (SELECT count(*) FROM namespaces)||'|'||(SELECT count(*) FROM group_members)||'|'||(SELECT count(*) FROM projects)||'|'||(SELECT count(*) FROM project_members)")"
+  [[ "$AFTER" == "$BEFORE" ]] || fail "$scope PAT changed administrative DB rows"
+  [[ "$(psql -tAc "SELECT access_level FROM group_members WHERE namespace_id=$ROOT_ID AND user_id=${USER_IDS[guest]}")" == "$GUEST_ROLE_BEFORE" ]] || fail "$scope PAT changed a group role"
+  [[ "$(psql -tAc "SELECT access_level FROM project_members WHERE project_id=$PROJECT_ID AND user_id=${USER_IDS[outsider]}")" == 20 ]] || fail "$scope PAT changed a project role"
+  [[ "$(psql -tAc "SELECT full_path FROM namespaces WHERE id=$ROOT_ID")" == engineering-renamed ]] || fail "$scope PAT renamed a group"
+  [[ "$(psql -tAc "SELECT count(*) FROM namespaces WHERE full_path='pat-$scope-denied'")" == 0 ]] || fail "$scope PAT created a group"
+  [[ "$(psql -tAc "SELECT count(*) FROM projects WHERE path='pat-$scope-denied'")" == 0 ]] || fail "$scope PAT created a project"
+  for route in branches tree commits; do
+    [[ "$(pat_call "$token" GET "/api/v4/projects/$PROJECT_ID/repository/$route" '' "$TMP/$scope-$route.json")" == 200 ]] || fail "$scope PAT repository $route read"
+  done
+  git_as owner "$token" -C "$TMP/owner-repo" fetch "$NEW_URL" > "$TMP/$scope-fetch.log" 2>&1
+  if [[ "$scope" == read ]]; then
+    expect_git_failure "read_repository PAT cannot push" git_as owner "$token" -C "$TMP/owner-repo" push "$NEW_URL" main:refs/heads/read-scope-denied
+  else
+    git_as owner "$token" -C "$TMP/owner-repo" push "$NEW_URL" main:refs/heads/write-scope-allowed > "$TMP/write-scope-push.log" 2>&1
+  fi
+done
+GROUPS_BEFORE="$(psql -tAc 'SELECT count(*) FROM namespaces')"
+[[ "$(call owner POST /api/v4/groups '{"name":"Browser Admin","path":"browser-admin","visibility":"private"}' "$TMP/browser-admin.json")" == 201 ]] || fail "browser session + CSRF administrative create"
+[[ "$(psql -tAc 'SELECT count(*) FROM namespaces')" == $((GROUPS_BEFORE + 1)) ]] || fail "browser administrative row missing"
+issue_pre_auth expired
+EXPIRED_PREAUTH="$(awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/expired.cookies" | tail -n 1)"
+EXPIRED_PREAUTH_DIGEST="$(printf '%s' "$EXPIRED_PREAUTH" | sha256sum | awk '{print $1}')"
+EXPIRED_PREAUTH_ID="$(psql -tAc "SELECT id FROM pre_auth_sessions WHERE token_digest=decode('$EXPIRED_PREAUTH_DIGEST','hex')")"
+psql -c "UPDATE pre_auth_sessions SET expires_at=now()-interval '1 second' WHERE id=$EXPIRED_PREAUTH_ID" >/dev/null
 "${DOCKER[@]}" stop --time 45 "$NAME" > /dev/null
 "${DOCKER[@]}" start "$NAME" > /dev/null
 wait_ready "$BASE" "$NAME"
+[[ "$(psql -tAc "SELECT count(*) FROM pre_auth_sessions WHERE id=$EXPIRED_PREAUTH_ID")" == 0 ]] || fail "expired pre-auth session was not cleaned"
 [[ "$(call owner GET /api/v4/user '' "$TMP/restart-user.json")" == 200 ]] || fail "session did not persist restart"
 [[ "$(call owner GET /api/v4/groups/$ROOT_ID/members '' "$TMP/restart-members.json")" == 200 ]] || fail "memberships did not persist restart"
 git_as owner "${PAT_SECRETS[owner]}" -C "$TMP/owner-repo" fetch "$NEW_URL" > "$TMP/restart-fetch.log" 2>&1
-pass "PAT API without CSRF, graceful restart and persistent session/groups/Git"
+pass "PAT default deny, repository read/write, browser CSRF admin, cleanup and persistence"
 
 step logout
+[[ "$(call anonymous POST /auth/logout '' "$TMP/logout-anonymous.json")" == 401 ]] || fail "anonymous logout status"
+status="$(curl --disable --silent -b "$TMP/owner.cookies" --output "$TMP/logout-no-csrf.json" --write-out '%{http_code}' -X POST "$BASE/auth/logout")"
+[[ "$status" == 403 ]] || fail "logout without CSRF accepted"
+status="$(curl --disable --silent -b "$TMP/owner.cookies" -H 'X-CSRF-Token: invalid' --output "$TMP/logout-invalid-csrf.json" --write-out '%{http_code}' -X POST "$BASE/auth/logout")"
+[[ "$status" == 403 ]] || fail "logout with invalid CSRF accepted"
 [[ "$(call owner POST /auth/logout '' "$TMP/logout.json")" == 204 ]] || fail "logout"
 [[ "$(call owner GET /api/v4/user '' "$TMP/logout-user.json")" == 401 ]] || fail "revoked logout session accepted"
 pass "logout revokes current session"
@@ -360,8 +513,23 @@ PROD_PORT=$((PORT + 1))
   --env FORTERIA_SIGNUP_ENABLED=true --stop-timeout 45 "$IMAGE" > "$TMP/prod-id"
 wait_ready "http://127.0.0.1:$PROD_PORT" "$PROD_NAME"
 PROD_BASE="http://127.0.0.1:$PROD_PORT"
-curl --disable --silent --fail -H 'Content-Type: application/json' --data '{"username":"production","email":"production@example.invalid","name":"Production","password":"stage2-fixture-password"}' "$PROD_BASE/auth/register" > "$TMP/prod-register.json"
-curl --disable --silent --fail --dump-header "$TMP/prod-login.headers" --output "$TMP/prod-login.json" -H 'Content-Type: application/json' --data '{"login":"production","password":"stage2-fixture-password"}' "$PROD_BASE/auth/login"
+printf '{"username":"production","email":"production@example.invalid","name":"Production","password":"%s"}' "$TEST_PASSWORD" > "$TMP/prod-register-payload.json"
+printf '{"login":"production","password":"%s","next":"/groups"}' "$TEST_PASSWORD" > "$TMP/prod-login-payload.json"
+chmod 600 "$TMP/prod-register-payload.json" "$TMP/prod-login-payload.json"
+curl --disable --silent --fail -c "$TMP/prod-register.cookies" --dump-header "$TMP/prod-csrf.headers" "$PROD_BASE/auth/csrf" > "$TMP/prod-csrf.json"
+grep -Eiq 'Secure' "$TMP/prod-csrf.headers" || fail "production pre-auth cookie lacks Secure"
+PROD_CSRF="$(json_string csrf_token < "$TMP/prod-csrf.json")"
+printf '%s\n' "$PROD_CSRF" >> "$PATTERNS"
+awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/prod-register.cookies" | tail -n 1 >> "$PATTERNS"
+curl --disable --silent --fail -b "$TMP/prod-register.cookies" -c "$TMP/prod-register.cookies" --dump-header "$TMP/prod-register.headers" \
+  -H "X-CSRF-Token: $PROD_CSRF" -H 'Content-Type: application/json' --data-binary "@$TMP/prod-register-payload.json" "$PROD_BASE/auth/register" > "$TMP/prod-register.json"
+curl --disable --silent --fail -c "$TMP/prod-login.cookies" "$PROD_BASE/auth/csrf" > "$TMP/prod-login-csrf.json"
+PROD_LOGIN_CSRF="$(json_string csrf_token < "$TMP/prod-login-csrf.json")"
+printf '%s\n' "$PROD_LOGIN_CSRF" >> "$PATTERNS"
+awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/prod-login.cookies" | tail -n 1 >> "$PATTERNS"
+curl --disable --silent --fail -b "$TMP/prod-login.cookies" -c "$TMP/prod-login.cookies" --dump-header "$TMP/prod-login.headers" --output "$TMP/prod-login.json" \
+  -H "X-CSRF-Token: $PROD_LOGIN_CSRF" -H 'Content-Type: application/json' --data-binary "@$TMP/prod-login-payload.json" "$PROD_BASE/auth/login"
+grep -Eiq 'Secure' "$TMP/prod-register.headers" || fail "production registration session cookie lacks Secure"
 grep -Eiq 'Secure' "$TMP/prod-login.headers" || fail "production cookie lacks Secure"
 "${DOCKER[@]}" stop --time 45 "$PROD_NAME" >/dev/null
 DISABLED_NAME="$NAME-disabled"
@@ -371,15 +539,22 @@ DISABLED_PORT=$((PORT + 2))
   --env FORTERIA_ENV=development --env FORTERIA_SECURE_COOKIES=false --env FORTERIA_SIGNUP_ENABLED=false \
   --stop-timeout 45 "$IMAGE" > "$TMP/disabled-id"
 wait_ready "http://127.0.0.1:$DISABLED_PORT" "$DISABLED_NAME"
-status="$(curl --disable --silent --output "$TMP/disabled-register.json" --write-out '%{http_code}' -H 'Content-Type: application/json' --data '{"username":"disabled","email":"disabled@example.invalid","name":"Disabled","password":"stage2-fixture-password"}' "http://127.0.0.1:$DISABLED_PORT/auth/register")"
+DISABLED_BASE="http://127.0.0.1:$DISABLED_PORT"
+curl --disable --silent --fail -c "$TMP/disabled.cookies" "$DISABLED_BASE/auth/csrf" > "$TMP/disabled-csrf.json"
+printf '{"username":"disabled","email":"disabled@example.invalid","name":"Disabled","password":"%s"}' "$TEST_PASSWORD" > "$TMP/disabled-register-payload.json"
+status="$(curl --disable --silent -b "$TMP/disabled.cookies" --output "$TMP/disabled-register.json" --write-out '%{http_code}' \
+  -H "X-CSRF-Token: $(json_string csrf_token < "$TMP/disabled-csrf.json")" -H 'Content-Type: application/json' --data-binary "@$TMP/disabled-register-payload.json" "$DISABLED_BASE/auth/register")"
 [[ "$status" == 403 ]] || fail "disabled sign-up returned $status"
+curl --disable --silent --fail "$DISABLED_BASE/auth/config" > "$TMP/disabled-config.json"
+grep -q '"signup_enabled":false' "$TMP/disabled-config.json" || fail "sign-up unexpectedly enabled"
 "${DOCKER[@]}" stop --time 45 "$DISABLED_NAME" >/dev/null
 pass "production Secure cookie and configurable sign-up disablement"
 
 step secret-scan
 "${DOCKER[@]}" logs "$NAME" > "$TMP/container.log" 2>&1
-if grep -F -q -f "$PATTERNS" "$TMP/container.log"; then fail "credential found in container logs"; fi
-if grep -q 'stage2-fixture-password' "$TMP/container.log"; then fail "password found in container logs"; fi
+"${DOCKER[@]}" logs "$PROD_NAME" > "$TMP/production-container.log" 2>&1
+"${DOCKER[@]}" logs "$DISABLED_NAME" > "$TMP/disabled-container.log" 2>&1
+if grep -F -q -f "$PATTERNS" "$TMP/container.log" "$TMP/production-container.log" "$TMP/disabled-container.log"; then fail "credential found in container logs"; fi
 pass "credentials absent from container logs"
 printf 'STAGE2_E2E_RESULT=PASS\nCONTAINER=%s\nCONFIG_VOLUME=%s\nDATA_VOLUME=%s\nBASE_URL=%s\nROOT_GROUP_ID=%s\nPROJECT_ID=%s\n' \
   "$NAME" "$CONFIG_VOLUME" "$DATA_VOLUME" "$BASE" "$ROOT_ID" "$PROJECT_ID"
