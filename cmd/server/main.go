@@ -62,6 +62,7 @@ func run(logger *slog.Logger) error {
 	authenticator := httpapi.NewAuthenticator(tokenService, sessionService)
 	permissionService := permissions.NewService(db.DB, store)
 	lifecycle := repositories.NewLifecycle(db.DB, gitalyClient, logger)
+	repositoryReader := repositories.NewReader(gitalyClient)
 	workhorseChecker := githttp.NewWorkhorseChecker(cfg.WorkhorseHealthSock)
 	healthHandler := httpapi.NewHealthHandler(
 		httpapi.Dependency{Name: "postgresql", Check: func(ctx context.Context) error {
@@ -82,8 +83,8 @@ func run(logger *slog.Logger) error {
 	)
 	router := httpapi.NewRouter(
 		healthHandler,
-		httpapi.NewBrowserHandler(userService, sessionService, authenticator, groupStore, store, permissionService, lifecycle, cfg.SignupEnabled, cfg.SecureCookies),
-		httpapi.NewRepositoryHandler(store, authenticator, permissionService, repositories.NewReader(gitalyClient)),
+		httpapi.NewBrowserHandler(userService, sessionService, authenticator, groupStore, store, permissionService, repositoryReader, lifecycle, cfg.SignupEnabled, cfg.SecureCookies),
+		httpapi.NewRepositoryHandler(store, authenticator, permissionService, repositoryReader),
 		internalapi.NewHandler(store, permissionService, verifier),
 		githttp.NewAuthorizationHandler(store, tokenService, permissionService, gitalyClient, verifier),
 	)

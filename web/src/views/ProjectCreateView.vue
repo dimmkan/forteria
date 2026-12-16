@@ -11,6 +11,11 @@
           project.path
         }}
       </p>
+      <p>
+        <RouterLink :to="`/${project.path_with_namespace}`"
+          >Открыть проект</RouterLink
+        >
+      </p>
       <label class="f-label" for="clone-url">Git HTTP URL</label>
       <input
         id="clone-url"

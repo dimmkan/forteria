@@ -1,0 +1,348 @@
+<template>
+  <section aria-label="Repository contents">
+    <nav
+      v-if="path"
+      class="breadcrumbs repository-breadcrumbs"
+      aria-label="Repository path"
+    >
+      <RouterLink
+        :to="
+          repositoryPath(
+            project.path_with_namespace,
+            'tree',
+            refName,
+            '',
+            refType,
+          )
+        "
+        >{{ project.path }}</RouterLink
+      >
+      <template v-for="(part, index) in pathParts" :key="`${index}-${part}`">
+        <span aria-hidden="true">/</span>
+        <RouterLink
+          v-if="index < pathParts.length - 1 || action === 'tree'"
+          :to="directoryLink(index)"
+          >{{ part }}</RouterLink
+        >
+        <span v-else>{{ part }}</span>
+      </template>
+    </nav>
+    <BaseAlert v-if="error" variant="danger">{{ error }}</BaseAlert>
+    <BaseSkeleton v-if="loading" />
+    <template v-else-if="!error">
+      <section
+        v-if="emptyRepository"
+        class="empty-state repository-empty"
+        aria-labelledby="empty-repository-title"
+      >
+        <h2 id="empty-repository-title">
+          The repository for this project is empty
+        </h2>
+        <p>
+          Создайте первый commit через Git HTTP или clone существующий локальный
+          repository.
+        </p>
+        <div class="empty-instructions">
+          <h3>Command line instructions</h3>
+          <pre><code>git clone {{ project.http_url_to_repo }}
+cd {{ project.path }}
+git switch -c main
+touch README.md
+git add README.md
+git commit -m "Initial commit"
+git push -u origin main</code></pre>
+        </div>
+      </section>
+      <template v-else-if="action === 'blob'">
+        <div class="blob-header">
+          <div>
+            <strong>{{ pathParts.at(-1) }}</strong>
+            <span class="text-secondary">
+              · {{ formatSize(preview?.size ?? 0) }}</span
+            >
+          </div>
+          <a class="f-button f-button--default" :href="rawURL" download
+            >Download raw</a
+          >
+        </div>
+        <div v-if="preview?.large" class="empty-state empty-state--compact">
+          Preview ограничен 1 MiB. Файл имеет размер
+          {{ formatSize(preview.size) }}; используйте raw download.
+        </div>
+        <div
+          v-else-if="preview?.binary"
+          class="empty-state empty-state--compact"
+        >
+          Binary file не отображается как text. Используйте raw download.
+        </div>
+        <div v-else class="blob-code" role="table" aria-label="File contents">
+          <div
+            v-for="(line, index) in previewLines"
+            :key="index"
+            class="blob-line"
+            role="row"
+          >
+            <span class="blob-line-number" role="rowheader">{{
+              index + 1
+            }}</span>
+            <code role="cell">{{ line || " " }}</code>
+          </div>
+        </div>
+      </template>
+      <template v-else>
+        <div v-if="entries.length" class="tree-list">
+          <RouterLink
+            v-for="entry in entries"
+            :key="`${entry.type}-${entry.path}`"
+            class="tree-row"
+            :to="entryLink(entry)"
+          >
+            <span class="tree-icon" aria-hidden="true">{{
+              entry.type === "tree" ? "▰" : "▤"
+            }}</span>
+            <span>{{ entry.name }}</span>
+            <span class="tree-type">{{
+              entry.type === "tree" ? "Directory" : "File"
+            }}</span>
+          </RouterLink>
+        </div>
+        <div v-else class="empty-state empty-state--compact">
+          В этой директории нет entries.
+        </div>
+        <div v-if="nextPageToken" class="load-more">
+          <BaseButton
+            type="button"
+            :loading="loadingMore"
+            @click="loadTree(true)"
+            >Показать ещё</BaseButton
+          >
+        </div>
+        <section v-if="lastCommit" class="last-commit" aria-label="Last commit">
+          <span>Last commit:</span>
+          <RouterLink :to="commitLink(lastCommit.id)">{{
+            lastCommit.title
+          }}</RouterLink>
+          <code>{{ lastCommit.short_id }}</code>
+          <span class="text-secondary"
+            >{{ lastCommit.author_name }} ·
+            {{ formatDate(lastCommit.authored_date) }}</span
+          >
+        </section>
+        <section
+          v-if="readme"
+          class="readme-panel"
+          aria-labelledby="readme-title"
+        >
+          <h2 id="readme-title">{{ readme.name }}</h2>
+          <BaseAlert v-if="readmeError" variant="warning">{{
+            readmeError
+          }}</BaseAlert>
+          <MarkdownView
+            v-else-if="readmeContent && isMarkdown(readme.name)"
+            :content="readmeContent"
+            :project-i-d="project.id"
+            :project-path="project.path_with_namespace"
+            :ref-name="refName"
+            :ref-type="refType"
+          />
+          <pre v-else-if="readmeContent" class="readme-plain">{{
+            readmeContent
+          }}</pre>
+        </section>
+      </template>
+    </template>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { RouterLink } from "vue-router";
+import {
+  api,
+  apiPage,
+  type BlobPreview,
+  type Commit,
+  type Project,
+  type TreeEntry,
+} from "../api";
+import BaseAlert from "./BaseAlert.vue";
+import BaseButton from "./BaseButton.vue";
+import BaseSkeleton from "./BaseSkeleton.vue";
+import MarkdownView from "./MarkdownView.vue";
+import {
+  formatDate,
+  projectRoot,
+  repositoryFileURL,
+  repositoryPath,
+} from "../repository";
+
+const props = defineProps<{
+  project: Project;
+  action: "overview" | "tree" | "blob";
+  refName: string;
+  refType: string;
+  path: string;
+}>();
+
+const entries = ref<TreeEntry[]>([]);
+const preview = ref<BlobPreview | null>(null);
+const readme = ref<TreeEntry | null>(null);
+const readmeContent = ref("");
+const readmeError = ref("");
+const lastCommit = ref<Commit | null>(null);
+const loading = ref(true);
+const loadingMore = ref(false);
+const error = ref("");
+const nextPageToken = ref("");
+const pathParts = computed(() => props.path.split("/").filter(Boolean));
+const previewLines = computed(() => (preview.value?.content ?? "").split("\n"));
+const rawURL = computed(() =>
+  repositoryFileURL(props.project.id, props.path, props.refName, "raw"),
+);
+const emptyRepository = computed(
+  () =>
+    props.action !== "blob" &&
+    !props.path &&
+    !entries.value.length &&
+    !lastCommit.value,
+);
+
+async function load() {
+  loading.value = true;
+  error.value = "";
+  entries.value = [];
+  preview.value = null;
+  readme.value = null;
+  readmeContent.value = "";
+  readmeError.value = "";
+  lastCommit.value = null;
+  nextPageToken.value = "";
+  try {
+    if (props.action === "blob") {
+      preview.value = await api<BlobPreview>(
+        repositoryFileURL(
+          props.project.id,
+          props.path,
+          props.refName,
+          "metadata",
+        ),
+      );
+    } else {
+      await loadTree(false);
+      if (props.action === "overview" && !props.path) {
+        await Promise.all([loadREADME(), loadLastCommit()]);
+      }
+    }
+  } catch (cause) {
+    error.value =
+      cause instanceof Error
+        ? cause.message
+        : "Не удалось загрузить repository";
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function loadTree(append: boolean) {
+  if (append) loadingMore.value = true;
+  const query = new URLSearchParams({
+    ref: props.refName,
+    path: props.path,
+    per_page: "100",
+  });
+  if (append && nextPageToken.value)
+    query.set("page_token", nextPageToken.value);
+  try {
+    const result = await apiPage<TreeEntry>(
+      `/api/v4/projects/${props.project.id}/repository/tree?${query}`,
+    );
+    entries.value = append ? [...entries.value, ...result.items] : result.items;
+    nextPageToken.value = result.nextPageToken;
+  } finally {
+    loadingMore.value = false;
+  }
+}
+
+async function loadREADME() {
+  const candidate = entries.value.find(
+    (entry) =>
+      entry.type === "blob" &&
+      /^readme(?:\.(md|markdown|txt))?$/i.test(entry.name),
+  );
+  if (!candidate) return;
+  readme.value = candidate;
+  try {
+    const data = await api<BlobPreview>(
+      repositoryFileURL(
+        props.project.id,
+        candidate.path,
+        props.refName,
+        "metadata",
+      ),
+    );
+    if (data.large || data.binary) {
+      readmeError.value =
+        "README preview недоступен для binary или файлов больше 1 MiB.";
+      return;
+    }
+    readmeContent.value = data.content;
+  } catch {
+    readmeError.value =
+      "README найден, но его содержимое не удалось загрузить.";
+  }
+}
+
+async function loadLastCommit() {
+  const query = new URLSearchParams({ ref_name: props.refName, per_page: "1" });
+  const result = await apiPage<Commit>(
+    `/api/v4/projects/${props.project.id}/repository/commits?${query}`,
+  );
+  lastCommit.value = result.items[0] ?? null;
+}
+
+function entryLink(entry: TreeEntry) {
+  return repositoryPath(
+    props.project.path_with_namespace,
+    entry.type === "tree" ? "tree" : "blob",
+    props.refName,
+    entry.path,
+    props.refType,
+  );
+}
+
+function directoryLink(index: number) {
+  return repositoryPath(
+    props.project.path_with_namespace,
+    "tree",
+    props.refName,
+    pathParts.value.slice(0, index + 1).join("/"),
+    props.refType,
+  );
+}
+
+function commitLink(sha: string) {
+  return `${projectRoot(props.project.path_with_namespace)}/-/commit/${sha}`;
+}
+
+function isMarkdown(name: string) {
+  return /\.(md|markdown)$/i.test(name);
+}
+
+function formatSize(size: number) {
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KiB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MiB`;
+}
+
+watch(
+  () => [
+    props.project.id,
+    props.action,
+    props.refName,
+    props.refType,
+    props.path,
+  ],
+  load,
+  { immediate: true },
+);
+</script>

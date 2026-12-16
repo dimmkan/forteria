@@ -51,12 +51,82 @@ export interface Namespace {
 
 export interface Project {
   id: number;
+  namespace_id: number;
   namespace_path: string;
+  namespace_name: string;
+  namespace_kind: string;
+  namespace_visibility: "private" | "internal" | "public";
+  root_namespace_id: number;
   path: string;
+  path_with_namespace: string;
   name: string;
-  visibility: string;
+  description: string;
+  visibility: "private" | "internal" | "public";
+  default_branch?: string;
+  web_url: string;
+  http_url_to_repo: string;
   relative_path: string;
-  repository_state: string;
+  repository_state: "creating" | "ready" | "failed" | "deleting" | "deleted";
+  last_error_code?: string;
+  access_level?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Commit {
+  id: string;
+  short_id: string;
+  created_at: string;
+  parent_ids: string[];
+  title: string;
+  message: string;
+  author_name: string;
+  author_email: string;
+  authored_date: string;
+  committer_name: string;
+  committer_email: string;
+  committed_date: string;
+  web_url: string;
+}
+
+export interface Branch {
+  name: string;
+  commit: Commit;
+  default: boolean;
+  web_url: string;
+}
+
+export interface Tag {
+  name: string;
+  target: string;
+  commit: Commit;
+}
+
+export interface TreeEntry {
+  id: string;
+  name: string;
+  type: "tree" | "blob" | "commit";
+  path: string;
+  mode: string;
+  last_commit?: Commit;
+}
+
+export interface BlobPreview {
+  id: string;
+  path: string;
+  size: number;
+  binary: boolean;
+  large: boolean;
+  content: string;
+}
+
+export interface APIPage<T> {
+  items: T[];
+  total: number;
+  totalPages: number;
+  nextPage: number | null;
+  previousPage: number | null;
+  nextPageToken: string;
 }
 
 export class APIError extends Error {
@@ -74,10 +144,7 @@ export function setCSRFToken(value: string) {
   csrfToken = value;
 }
 
-export async function api<T>(
-  path: string,
-  options: RequestInit = {},
-): Promise<T> {
+async function request(path: string, options: RequestInit): Promise<Response> {
   const method = (options.method || "GET").toUpperCase();
   const headers = new Headers(options.headers);
   if (options.body && !headers.has("Content-Type")) {
@@ -91,16 +158,47 @@ export async function api<T>(
     headers,
     credentials: "same-origin",
   });
-  if (response.status === 204) return undefined as T;
-  const body = await response.json().catch(() => ({}));
   if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
     const message =
       typeof body.message === "string"
         ? body.message.replace(/^\d{3}\s*/, "")
         : `HTTP ${response.status}`;
     throw new APIError(response.status, message);
   }
-  return body as T;
+  return response;
+}
+
+export async function api<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const response = await request(path, options);
+  if (response.status === 204) return undefined as T;
+  return (await response.json().catch(() => ({}))) as T;
+}
+
+function numericHeader(headers: Headers, name: string): number | null {
+  const value = headers.get(name);
+  if (!value) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export async function apiPage<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<APIPage<T>> {
+  const response = await request(path, options);
+  const items = (await response.json()) as T[];
+  return {
+    items,
+    total: numericHeader(response.headers, "x-total") ?? items.length,
+    totalPages: numericHeader(response.headers, "x-total-pages") ?? 1,
+    nextPage: numericHeader(response.headers, "x-next-page"),
+    previousPage: numericHeader(response.headers, "x-prev-page"),
+    nextPageToken: response.headers.get("x-next-page-token") ?? "",
+  };
 }
 
 export function jsonBody(value: unknown): RequestInit {

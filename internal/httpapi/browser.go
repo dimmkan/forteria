@@ -21,6 +21,7 @@ type BrowserHandler struct {
 	groups        *groups.Store
 	projects      *projects.Store
 	permissions   *permissions.Service
+	reader        *repositories.Reader
 	lifecycle     *repositories.Lifecycle
 	throttle      *auth.LoginThrottle
 	signupEnabled bool
@@ -28,10 +29,10 @@ type BrowserHandler struct {
 }
 
 func NewBrowserHandler(users *auth.Service, sessions *auth.SessionService, authenticator *Authenticator, groupStore *groups.Store,
-	projectStore *projects.Store, permissionService *permissions.Service, lifecycle *repositories.Lifecycle,
+	projectStore *projects.Store, permissionService *permissions.Service, reader *repositories.Reader, lifecycle *repositories.Lifecycle,
 	signupEnabled, secureCookies bool) *BrowserHandler {
 	return &BrowserHandler{users: users, sessions: sessions, authenticator: authenticator, groups: groupStore,
-		projects: projectStore, permissions: permissionService, lifecycle: lifecycle, throttle: auth.NewLoginThrottle(),
+		projects: projectStore, permissions: permissionService, reader: reader, lifecycle: lifecycle, throttle: auth.NewLoginThrottle(),
 		signupEnabled: signupEnabled, secureCookies: secureCookies}
 }
 

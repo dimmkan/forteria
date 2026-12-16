@@ -40,3 +40,13 @@ AppShell сверяется по `app/assets/javascripts/super_sidebar/component
 Auth pages используют compact centered forms, а groups — GitLab-подобные breadcrumbs, page header, tabs, bordered content lists, table density и standard controls поверх существующих tokens. AppShell сохраняет Forteria lockup, добавляет рабочие groups/project navigation и current-user actions. Недоступные settings/admin controls скрываются по effective role, но backend остаётся security boundary.
 
 Browser evidence сохраняется вне Git в `.cache/stage2-browser/`: `members-{1440,375}.png`, `settings-{1440,375}.png`, `home-{1440,375}.png`. Проверены registration/login/reload/logout, group create/members/rename, console/network, keyboard-accessible native controls, mobile overflow и Forteria branding. Эти screenshots подтверждают реализованный vertical slice и не заявляют полный GitLab CE visual parity.
+
+## Этап 3
+
+Project screens используют compact GitLab breadcrumbs, namespace/project identity, visibility badge, repository tabs, ref/clone dropdowns, bordered tree and commit lists, monospace line-number blob viewer, general settings forms и отдельную danger zone. Layout остаётся в существующем 1296px container с mobile stacking на 375px; плотность и controls наследуют tokens этапа 0. Avatar проекта формируется из initials/нейтральной поверхности и не подменяется Forteria logo.
+
+Обязательные states: project list loading/search-empty/error/pagination; anonymous public, authenticated internal и hidden private; empty/failed/deleting repository; missing ref/path/SHA; ref loading/error/empty; binary/large blob; delete confirmation dialog с explicit full-path input. Dropdowns и dialog доступны с клавиатуры, имеют labels/focus states; tree, breadcrumbs, commit и settings navigation остаются обычными links.
+
+Источники layout: `app/assets/javascripts/repository/pages/tree.vue`, `components/tree_content.vue`, `components/table/`, `components/code_dropdown/`, `app/views/projects/empty.html.haml`, `app/views/projects/blob/show.html.haml`, `app/assets/javascripts/projects/commits/`, `projects/commit/`, `projects/settings/components/project_general_settings.vue`, `app/views/projects/settings/`. Raw HTML из repository не рендерится. Markdown subset реализуется VNodes с sanitized HTTP(S)/relative URLs и safe raster images; unsupported formatting остаётся текстом.
+
+Evidence этапа сохраняется вне Git в `.cache/stage3-browser/` для project list, overview/tree/README, blob, commits, commit summary, empty repository и settings на `1440×1000` и `375×1000`. Screenshots фиксируют реализованный vertical slice, а не полный GitLab CE visual parity.

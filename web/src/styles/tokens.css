@@ -5,6 +5,7 @@
 :root {
   color-scheme: light;
   --gl-color-alpha-dark-16: rgba(5, 5, 6, 0.16);
+  --gl-color-alpha-dark-50: rgba(5, 5, 6, 0.5);
   --gl-color-blue-50: #e8f2fd;
   --gl-color-blue-200: #9dc8f2;
   --gl-color-blue-500: #1f73ca;

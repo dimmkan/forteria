@@ -16,6 +16,19 @@ func TestRepositoryRoute(t *testing.T) {
 	}
 }
 
+func TestDecodedRepositoryPathValidation(t *testing.T) {
+	for _, value := range []string{"README.md", "docs/100%.txt", "literal%2Fname.txt", "unicode/файл #?.txt"} {
+		if !validDecodedRepositoryPath(value, false) {
+			t.Fatalf("valid decoded path rejected: %q", value)
+		}
+	}
+	for _, value := range []string{"../secret", "docs/../../secret", "/absolute", "docs/", "docs\\secret"} {
+		if validDecodedRepositoryPath(value, false) {
+			t.Fatalf("unsafe decoded path accepted: %q", value)
+		}
+	}
+}
+
 func TestRepositoryPathValidation(t *testing.T) {
 	for _, value := range []string{"README.md", "docs/README.md", "space directory/file.txt"} {
 		if !validRepositoryPath(value, false) {

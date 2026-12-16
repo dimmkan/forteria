@@ -38,6 +38,10 @@ func TestPATRoutePolicyDefaultDeny(t *testing.T) {
 		{http.MethodPut, "/api/v4/groups/1/members/2"},
 		{http.MethodDelete, "/api/v4/groups/1/members/2"},
 		{http.MethodPost, "/api/v4/projects"},
+		{http.MethodGet, "/api/v4/projects"},
+		{http.MethodGet, "/api/v4/projects/1"},
+		{http.MethodPut, "/api/v4/projects/1"},
+		{http.MethodDelete, "/api/v4/projects/1"},
 		{http.MethodGet, "/api/v4/projects/1/members"},
 		{http.MethodPost, "/api/v4/projects/1/members"},
 		{http.MethodPut, "/api/v4/projects/1/members/2"},
@@ -73,6 +77,8 @@ func TestPATRoutePolicyRepositoryRead(t *testing.T) {
 		"/api/v4/projects/1/repository/commits",
 		"/api/v4/projects/1/repository/commits/0123456789abcdef",
 		"/api/v4/projects/1/repository/files/docs/README.md/raw",
+		"/api/v4/projects/1/repository/files/docs/README.md/metadata",
+		"/api/v4/projects/1/repository/files/literal%252Fname.txt/raw",
 	}
 	for _, scope := range []string{auth.ScopeReadRepository, auth.ScopeWriteRepository} {
 		actor := &auth.Actor{TokenID: 1, Scopes: map[string]bool{scope: true}}

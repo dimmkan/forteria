@@ -20,6 +20,10 @@
       </div>
     </div>
     <div class="dashboard-grid">
+      <RouterLink class="dashboard-card" to="/projects">
+        <h2>Проекты</h2>
+        <p>Repositories, branches, commits и настройки проектов.</p>
+      </RouterLink>
       <RouterLink class="dashboard-card" to="/groups">
         <h2>Группы</h2>
         <p>Иерархические группы, подгруппы и участники.</p>

@@ -77,7 +77,11 @@ func repositoryPATReadRoute(requestPath string) bool {
 	}
 	if strings.HasPrefix(route, "files/") && strings.HasSuffix(route, "/raw") {
 		filePath := strings.TrimSuffix(strings.TrimPrefix(route, "files/"), "/raw")
-		return validRepositoryPath(filePath, false)
+		return validDecodedRepositoryPath(filePath, false)
+	}
+	if strings.HasPrefix(route, "files/") && strings.HasSuffix(route, "/metadata") {
+		filePath := strings.TrimSuffix(strings.TrimPrefix(route, "files/"), "/metadata")
+		return validDecodedRepositoryPath(filePath, false)
 	}
 	return false
 }

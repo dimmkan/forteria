@@ -100,6 +100,15 @@ func (s *Store) Create(ctx context.Context, creatorID int64, parentID *int64, na
 		fullPath = parentPath + "/" + path
 		depth = parentDepth + 1
 	}
+	var projectCollision bool
+	if err := tx.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM projects p JOIN namespaces n ON n.id = p.namespace_id
+		              WHERE lower(n.full_path || '/' || p.path) = lower($1))`, fullPath).Scan(&projectCollision); err != nil {
+		return Group{}, err
+	}
+	if projectCollision {
+		return Group{}, ErrConflict
+	}
 	var group Group
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO namespaces(kind, parent_id, name, path, full_path, depth, visibility)
@@ -274,6 +283,15 @@ func (s *Store) Update(ctx context.Context, id int64, name, path, visibility *st
 	newFullPath := newPath
 	if parentPath.Valid {
 		newFullPath = parentPath.String + "/" + newPath
+	}
+	var projectCollision bool
+	if err := tx.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM projects p JOIN namespaces n ON n.id = p.namespace_id
+		              WHERE lower(n.full_path || '/' || p.path) = lower($1))`, newFullPath).Scan(&projectCollision); err != nil {
+		return Group{}, err
+	}
+	if projectCollision {
+		return Group{}, ErrConflict
 	}
 	_, err = tx.ExecContext(ctx, `
 		WITH RECURSIVE descendants AS (

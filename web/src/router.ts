@@ -51,6 +51,11 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
+    path: "/projects",
+    name: "projects",
+    component: () => import("./views/ProjectsView.vue"),
+  },
+  {
     path: "/projects/new",
     name: "project-create",
     component: () => import("./views/ProjectCreateView.vue"),
@@ -65,6 +70,12 @@ if (import.meta.env.DEV) {
     component: () => import("./views/DesignPreviewView.vue"),
   });
 }
+
+routes.push({
+  path: "/:projectPath(.+)",
+  name: "project",
+  component: () => import("./views/ProjectView.vue"),
+});
 
 export const router = createRouter({
   history: createWebHistory(),

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -13,8 +14,34 @@ import (
 )
 
 func (h *BrowserHandler) serveProjects(w http.ResponseWriter, r *http.Request, actor *auth.Actor) {
-	if r.URL.Path == "/api/v4/projects" && r.Method == http.MethodPost {
-		h.createProject(w, r, actor)
+	if r.URL.Path == "/api/v4/projects" {
+		switch r.Method {
+		case http.MethodGet:
+			h.listProjects(w, r, actor)
+		case http.MethodPost:
+			h.createProject(w, r, actor)
+		default:
+			writeAPIError(w, http.StatusMethodNotAllowed, "405 Method Not Allowed")
+		}
+		return
+	}
+	escapedRemainder := strings.TrimPrefix(r.URL.EscapedPath(), "/api/v4/projects/")
+	if escapedRemainder != "" && !strings.Contains(escapedRemainder, "/") {
+		identifier, err := url.PathUnescape(escapedRemainder)
+		if err != nil {
+			writeAPIError(w, http.StatusNotFound, "404 Project Not Found")
+			return
+		}
+		switch r.Method {
+		case http.MethodGet:
+			h.getProject(w, r, actor, identifier)
+		case http.MethodPut:
+			h.updateProject(w, r, actor, identifier)
+		case http.MethodDelete:
+			h.deleteProject(w, r, actor, identifier)
+		default:
+			writeAPIError(w, http.StatusNotFound, "404 Not Found")
+		}
 		return
 	}
 	remainder := strings.TrimPrefix(r.URL.Path, "/api/v4/projects/")
@@ -50,6 +77,7 @@ func (h *BrowserHandler) createProject(w http.ResponseWriter, r *http.Request, a
 		NamespaceID int64  `json:"namespace_id"`
 		Name        string `json:"name"`
 		Path        string `json:"path"`
+		Description string `json:"description"`
 		Visibility  string `json:"visibility"`
 	}
 	if !decodeJSON(w, r, &request) {
@@ -70,11 +98,13 @@ func (h *BrowserHandler) createProject(w http.ResponseWriter, r *http.Request, a
 		writePermissionError(w, err, "Project")
 		return
 	}
-	project, err := h.projects.CreateProjectInNamespace(r.Context(), actor.UserID, request.NamespaceID, request.Path, request.Name, request.Visibility)
+	project, err := h.projects.CreateProjectInNamespaceWithDescription(r.Context(), actor.UserID, request.NamespaceID, request.Path, request.Name, request.Description, request.Visibility)
 	if err != nil {
 		switch {
 		case errors.Is(err, projects.ErrInvalidInput):
 			writeAPIError(w, http.StatusBadRequest, "400 Invalid project attributes")
+		case errors.Is(err, projects.ErrConflict):
+			writeAPIError(w, http.StatusConflict, "409 Project path or name already exists")
 		default:
 			writeAPIError(w, http.StatusServiceUnavailable, "503 Project Creation Unavailable")
 		}
@@ -89,7 +119,185 @@ func (h *BrowserHandler) createProject(w http.ResponseWriter, r *http.Request, a
 		writeAPIError(w, http.StatusServiceUnavailable, "503 Project Unavailable")
 		return
 	}
-	writeAPIJSON(w, http.StatusCreated, project)
+	writeAPIJSON(w, http.StatusCreated, h.projectDTO(r, actor, project))
+}
+
+func (h *BrowserHandler) listProjects(w http.ResponseWriter, r *http.Request, actor *auth.Actor) {
+	page, err := parsePage(r)
+	if err != nil || page.Number*page.PerPage > 50000 || len(r.URL.Query().Get("search")) > 256 {
+		writeAPIError(w, http.StatusBadRequest, "400 Bad Request")
+		return
+	}
+	visibility := r.URL.Query().Get("visibility")
+	if visibility != "" && visibility != "public" && visibility != "internal" && visibility != "private" {
+		writeAPIError(w, http.StatusBadRequest, "400 Invalid visibility")
+		return
+	}
+	result, err := h.projects.ListAccessible(r.Context(), projects.ListOptions{
+		UserID: actorID(actor), Search: r.URL.Query().Get("search"), Visibility: visibility,
+		Page: page.Number, PerPage: page.PerPage,
+	})
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Projects Unavailable")
+		return
+	}
+	totalPages := (result.Total + page.PerPage - 1) / page.PerPage
+	w.Header().Set("X-Total", strconv.Itoa(result.Total))
+	w.Header().Set("X-Total-Pages", strconv.Itoa(totalPages))
+	w.Header().Set("X-Page", strconv.Itoa(page.Number))
+	w.Header().Set("X-Per-Page", strconv.Itoa(page.PerPage))
+	if page.Number < totalPages {
+		w.Header().Set("X-Next-Page", strconv.Itoa(page.Number+1))
+	}
+	if page.Number > 1 && result.Total > 0 {
+		w.Header().Set("X-Prev-Page", strconv.Itoa(page.Number-1))
+	}
+	for index := range result.Projects {
+		result.Projects[index] = h.projectDTO(r, actor, result.Projects[index])
+	}
+	writeAPIJSON(w, http.StatusOK, result.Projects)
+}
+
+func (h *BrowserHandler) getProject(w http.ResponseWriter, r *http.Request, actor *auth.Actor, identifier string) {
+	project, ok := h.visibleProject(w, r, actor, identifier)
+	if !ok {
+		return
+	}
+	if project.RepositoryState == "deleted" {
+		writeAPIError(w, http.StatusNotFound, "404 Project Not Found")
+		return
+	}
+	writeAPIJSON(w, http.StatusOK, h.projectDTO(r, actor, project))
+}
+
+func (h *BrowserHandler) updateProject(w http.ResponseWriter, r *http.Request, actor *auth.Actor, identifier string) {
+	project, ok := h.visibleProject(w, r, actor, identifier)
+	if !ok || !h.requireProjectRole(w, r, actor, project.ID, 40) {
+		return
+	}
+	var request struct {
+		Name        *string `json:"name"`
+		Path        *string `json:"path"`
+		Description *string `json:"description"`
+		Visibility  *string `json:"visibility"`
+	}
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	if request.Name == nil && request.Path == nil && request.Description == nil && request.Visibility == nil {
+		writeAPIError(w, http.StatusBadRequest, "400 No project attributes supplied")
+		return
+	}
+	if request.Visibility != nil && *request.Visibility != project.Visibility && !h.requireProjectRole(w, r, actor, project.ID, 50) {
+		return
+	}
+	updated, err := h.projects.Update(r.Context(), project.ID, request.Name, request.Path, request.Description, request.Visibility)
+	if err != nil {
+		writeProjectSettingsError(w, err)
+		return
+	}
+	writeAPIJSON(w, http.StatusOK, h.projectDTO(r, actor, updated))
+}
+
+func (h *BrowserHandler) deleteProject(w http.ResponseWriter, r *http.Request, actor *auth.Actor, identifier string) {
+	project, ok := h.visibleProject(w, r, actor, identifier)
+	if !ok || !h.requireProjectRole(w, r, actor, project.ID, 50) {
+		return
+	}
+	if err := h.lifecycle.Delete(r.Context(), project.ID); err != nil {
+		writeAPIJSON(w, http.StatusServiceUnavailable, map[string]string{
+			"message": "Repository deletion is pending or failed", "repository_state": "deleting",
+		})
+		return
+	}
+	writeAPIJSON(w, http.StatusAccepted, map[string]string{"message": "Project deletion completed", "repository_state": "deleted"})
+}
+
+func (h *BrowserHandler) visibleProject(w http.ResponseWriter, r *http.Request, actor *auth.Actor, identifier string) (projects.Project, bool) {
+	project, err := h.findProject(r, identifier)
+	if err != nil {
+		writeAPIError(w, http.StatusNotFound, "404 Project Not Found")
+		return projects.Project{}, false
+	}
+	if err := h.permissions.AuthorizeProjectMetadata(r.Context(), actor, project); err != nil {
+		if actor == nil && project.Visibility != "public" {
+			writeAPIError(w, http.StatusNotFound, "404 Project Not Found")
+		} else {
+			writePermissionError(w, err, "Project")
+		}
+		return projects.Project{}, false
+	}
+	return project, true
+}
+
+func (h *BrowserHandler) findProject(r *http.Request, identifier string) (projects.Project, error) {
+	id, err := strconv.ParseInt(identifier, 10, 64)
+	if err == nil && id > 0 {
+		return h.projects.FindByID(r.Context(), id)
+	}
+	return h.projects.FindByFullPath(r.Context(), identifier)
+}
+
+func (h *BrowserHandler) requireProjectRole(w http.ResponseWriter, r *http.Request, actor *auth.Actor, projectID int64, required int) bool {
+	if !requireActor(w, actor) {
+		return false
+	}
+	role, err := h.permissions.EffectiveProjectRole(r.Context(), actor.UserID, projectID)
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Permissions Unavailable")
+		return false
+	}
+	if role < required {
+		writeAPIError(w, http.StatusForbidden, "403 Forbidden")
+		return false
+	}
+	return true
+}
+
+func (h *BrowserHandler) projectDTO(r *http.Request, actor *auth.Actor, project projects.Project) projects.Project {
+	base := externalBaseURL(r)
+	project.WebURL = base + "/" + project.PathWithNamespace
+	project.HTTPURLToRepo = base + "/" + project.PathWithNamespace + ".git"
+	if actor != nil {
+		if role, err := h.permissions.EffectiveProjectRole(r.Context(), actor.UserID, project.ID); err == nil {
+			project.AccessLevel = role
+		}
+	}
+	if project.RepositoryState == "ready" {
+		if defaultBranch, err := h.reader.DefaultBranch(r.Context(), project); err == nil {
+			project.DefaultBranch = defaultBranch
+		}
+	}
+	return project
+}
+
+func externalBaseURL(r *http.Request) string {
+	scheme := "https"
+	if forwarded := r.Header.Get("X-Forwarded-Proto"); forwarded == "http" || forwarded == "https" {
+		scheme = forwarded
+	} else if r.TLS == nil {
+		scheme = "http"
+	}
+	host := r.Host
+	if strings.ContainsAny(host, "@/\\\r\n") {
+		host = "localhost"
+	}
+	return scheme + "://" + host
+}
+
+func writeProjectSettingsError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, projects.ErrInvalidInput):
+		writeAPIError(w, http.StatusBadRequest, "400 Invalid project attributes or visibility constraint")
+	case errors.Is(err, projects.ErrConflict):
+		writeAPIError(w, http.StatusConflict, "409 Project path or name already exists")
+	case errors.Is(err, projects.ErrInvalidState):
+		writeAPIError(w, http.StatusConflict, "409 Project lifecycle state does not allow update")
+	case errors.Is(err, projects.ErrNotFound):
+		writeAPIError(w, http.StatusNotFound, "404 Project Not Found")
+	default:
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Project Update Unavailable")
+	}
 }
 
 func (h *BrowserHandler) listProjectMembers(w http.ResponseWriter, r *http.Request, actor *auth.Actor, projectID int64) {

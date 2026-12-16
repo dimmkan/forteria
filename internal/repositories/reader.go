@@ -1,6 +1,7 @@
 package repositories
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"path"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"forteria.dev/forteria/internal/gitaly"
 	"forteria.dev/forteria/internal/projects"
@@ -330,6 +332,83 @@ func (r *Reader) Commit(ctx context.Context, project projects.Project, sha, webB
 		return Commit{}, ErrNotFound
 	}
 	return commitDTO(response.GetCommit(), webBase), nil
+}
+
+type BlobPreview struct {
+	ID      string `json:"id"`
+	Path    string `json:"path"`
+	Size    int64  `json:"size"`
+	Binary  bool   `json:"binary"`
+	Large   bool   `json:"large"`
+	Content string `json:"content"`
+}
+
+func (r *Reader) Preview(ctx context.Context, project projects.Project, ref, filePath string, limit int64) (BlobPreview, error) {
+	if ref == "" {
+		var err error
+		ref, err = r.DefaultBranch(ctx, project)
+		if err != nil {
+			return BlobPreview{}, err
+		}
+	}
+	tree, err := r.gitaly.Commits().TreeEntry(ctx, &gitalypb.TreeEntryRequest{
+		Repository: repository(project), Revision: []byte(ref), Path: []byte(filePath), Limit: 1,
+	})
+	if err != nil {
+		return BlobPreview{}, err
+	}
+	entry, err := tree.Recv()
+	if isMissing(err) || errors.Is(err, io.EOF) {
+		return BlobPreview{}, ErrNotFound
+	}
+	if err != nil {
+		return BlobPreview{}, err
+	}
+	if entry.GetType() != gitalypb.TreeEntryResponse_BLOB || entry.GetOid() == "" {
+		return BlobPreview{}, ErrNotFound
+	}
+	preview := BlobPreview{ID: entry.GetOid(), Path: filePath, Size: entry.GetSize()}
+	if preview.Size > limit {
+		preview.Large = true
+		return preview, nil
+	}
+	stream, err := r.gitaly.Blobs().GetBlob(ctx, &gitalypb.GetBlobRequest{
+		Repository: repository(project), Oid: entry.GetOid(), Limit: limit + 1,
+	})
+	if err != nil {
+		return BlobPreview{}, err
+	}
+	var content bytes.Buffer
+	for {
+		response, err := stream.Recv()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if isMissing(err) {
+			return BlobPreview{}, ErrNotFound
+		}
+		if err != nil {
+			return BlobPreview{}, err
+		}
+		if int64(content.Len()+len(response.GetData())) > limit+1 {
+			return BlobPreview{}, errors.New("blob preview limit exceeded")
+		}
+		content.Write(response.GetData())
+	}
+	data := content.Bytes()
+	if int64(len(data)) > limit {
+		preview.Large = true
+		return preview, nil
+	}
+	probe := data
+	if len(probe) > 8000 {
+		probe = probe[:8000]
+	}
+	preview.Binary = bytes.IndexByte(probe, 0) >= 0 || !utf8.Valid(data)
+	if !preview.Binary {
+		preview.Content = string(data)
+	}
+	return preview, nil
 }
 
 type Blob struct {

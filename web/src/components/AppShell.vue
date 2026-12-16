@@ -12,13 +12,12 @@
             height="28"
           />
         </RouterLink>
-        <nav
-          v-if="auth.user"
-          class="top-navigation"
-          aria-label="Основная навигация"
-        >
-          <RouterLink to="/groups">Группы</RouterLink>
-          <RouterLink to="/projects/new">Новый проект</RouterLink>
+        <nav class="top-navigation" aria-label="Основная навигация">
+          <RouterLink to="/projects">Проекты</RouterLink>
+          <template v-if="auth.user">
+            <RouterLink to="/groups">Группы</RouterLink>
+            <RouterLink to="/projects/new">Новый проект</RouterLink>
+          </template>
         </nav>
       </div>
       <div class="app-header__right">

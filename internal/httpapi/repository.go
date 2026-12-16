@@ -7,6 +7,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"path"
 	"strconv"
 	"strings"
@@ -72,7 +73,7 @@ func (h *RepositoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.writeCollection(w, r, result, next, err)
 	case route == "tree":
 		recursive, err := parseBool(r.URL.Query().Get("recursive"))
-		if err != nil || !validRepositoryPath(r.URL.Query().Get("path"), true) || !validRef(r.URL.Query().Get("ref")) {
+		if err != nil || !validDecodedRepositoryPath(r.URL.Query().Get("path"), true) || !validRef(r.URL.Query().Get("ref")) {
 			writeAPIError(w, http.StatusBadRequest, "400 Bad Request")
 			return
 		}
@@ -97,9 +98,21 @@ func (h *RepositoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeAPIJSON(w, http.StatusOK, result)
+	case strings.HasPrefix(route, "files/") && strings.HasSuffix(route, "/metadata"):
+		filePath := strings.TrimSuffix(strings.TrimPrefix(route, "files/"), "/metadata")
+		if !validDecodedRepositoryPath(filePath, false) || !validRef(r.URL.Query().Get("ref")) {
+			writeAPIError(w, http.StatusBadRequest, "400 Bad Request")
+			return
+		}
+		result, err := h.reader.Preview(r.Context(), project, r.URL.Query().Get("ref"), filePath, 1<<20)
+		if err != nil {
+			h.writeError(w, err, "404 File Not Found")
+			return
+		}
+		writeAPIJSON(w, http.StatusOK, result)
 	case strings.HasPrefix(route, "files/") && strings.HasSuffix(route, "/raw"):
 		filePath := strings.TrimSuffix(strings.TrimPrefix(route, "files/"), "/raw")
-		if !validRepositoryPath(filePath, false) || !validRef(r.URL.Query().Get("ref")) {
+		if !validDecodedRepositoryPath(filePath, false) || !validRef(r.URL.Query().Get("ref")) {
 			writeAPIError(w, http.StatusBadRequest, "400 Bad Request")
 			return
 		}
@@ -123,8 +136,14 @@ func (h *RepositoryHandler) rawBlob(w http.ResponseWriter, r *http.Request, proj
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
+	disposition := "attachment"
+	if r.URL.Query().Get("inline") == "1" && safeInlineImage(filePath) {
+		disposition = "inline"
+	}
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Length", strconv.FormatInt(blob.First.GetSize(), 10))
+	w.Header().Set("Content-Disposition", disposition+`; filename="download"; filename*=UTF-8''`+url.PathEscape(path.Base(filePath)))
+	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
@@ -231,6 +250,30 @@ func validRepositoryPath(value string, allowEmpty bool) bool {
 		}
 	}
 	return path.Clean(value) == value
+}
+
+func validDecodedRepositoryPath(value string, allowEmpty bool) bool {
+	if value == "" {
+		return allowEmpty
+	}
+	if len(value) > 1024 || strings.HasPrefix(value, "/") || strings.HasSuffix(value, "/") || strings.Contains(value, "\\") || strings.ContainsRune(value, '\x00') {
+		return false
+	}
+	for _, part := range strings.Split(value, "/") {
+		if part == "" || part == "." || part == ".." {
+			return false
+		}
+	}
+	return path.Clean(value) == value
+}
+
+func safeInlineImage(filePath string) bool {
+	switch strings.ToLower(path.Ext(filePath)) {
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp":
+		return true
+	default:
+		return false
+	}
 }
 
 func parseBool(value string) (bool, error) {

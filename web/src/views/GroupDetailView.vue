@@ -41,17 +41,18 @@
           В этой группе пока нет доступных проектов.
         </div>
         <div v-else class="content-list">
-          <div
+          <RouterLink
             v-for="project in group.projects"
             :key="project.id"
             class="content-row"
+            :to="project.web_url"
           >
             <div class="content-row__main">
               <strong>{{ project.name }}</strong
               ><span>{{ project.web_url }}</span>
             </div>
             <span class="badge">{{ project.visibility }}</span>
-          </div>
+          </RouterLink>
         </div>
       </section>
     </div>
