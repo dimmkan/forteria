@@ -158,10 +158,13 @@ func (s *Service) AuthorizeGroupOwner(ctx context.Context, actor *auth.Actor, gr
 }
 
 func (s *Service) AuthorizeProjectMetadata(ctx context.Context, actor *auth.Actor, project projects.Project) error {
+	if project.Visibility == "public" {
+		return nil
+	}
 	if actor == nil {
 		return ErrUnauthenticated
 	}
-	if project.Visibility != "private" {
+	if project.Visibility == "internal" {
 		return nil
 	}
 	role, err := s.EffectiveProjectRole(ctx, actor.UserID, project.ID)

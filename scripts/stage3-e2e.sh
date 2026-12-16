@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -eEuo pipefail
-export MSYS_NO_PATHCONV=1
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE="${FORTERIA_IMAGE:-forteria:0.4.0}"
 PORT="${FORTERIA_PORT:-18090}"
@@ -13,6 +12,7 @@ if ! command -v docker >/dev/null 2>&1 && [[ -x '/c/Program Files/Docker/Docker/
   export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH"
 fi
 EXPECTED_REVISION="${FORTERIA_EXPECTED_REVISION:-$(git -C "$ROOT" rev-parse HEAD)}"
+export MSYS_NO_PATHCONV=1
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/forteria-stage3.XXXXXXXX")"
 if pwd -W >/dev/null 2>&1; then TMP="$(cd "$TMP" && pwd -W)"; fi
 chmod 700 "$TMP"
@@ -163,8 +163,10 @@ pass "users, nested namespaces and effective role memberships"
 
 step project-fixtures
 create_project() {
-  local namespace="$1" name="$2" path="$3" visibility="$4" output="$5"
-  call owner POST /api/v4/projects '{"namespace_id":'$namespace',"name":"'$name'","path":"'$path'","description":"Stage 3 repository fixture","visibility":"'$visibility'"}' "$output"
+  local namespace="$1" name="$2" path="$3" visibility="$4" output="$5" body
+  printf -v body '{"namespace_id":%s,"name":"%s","path":"%s","description":"Stage 3 repository fixture","visibility":"%s"}' \
+    "$namespace" "$name" "$path" "$visibility"
+  call owner POST /api/v4/projects "$body" "$output"
 }
 [[ "$(create_project "$TEAM_ID" Repo repo public "$TMP/repo.json")" == 201 ]] || fail "main project"
 PROJECT_ID="$(json_number id < "$TMP/repo.json")"
@@ -180,11 +182,11 @@ TOMBSTONE_GROUP_ID="$(json_number id < "$TMP/tombstone-group.json")"
 [[ "$(create_project "$TOMBSTONE_GROUP_ID" Delete delete-me private "$TMP/delete.json")" == 201 ]] || fail "delete project"
 DELETE_ID="$(json_number id < "$TMP/delete.json")"
 for width in 1440 375; do
-  [[ "$(create_project "$ROOT_ID" Settings ui-settings-$width public "$TMP/ui-settings-$width.json")" == 201 ]] || fail "UI settings $width"
-  [[ "$(create_project "$ROOT_ID" Delete ui-delete-$width public "$TMP/ui-delete-$width.json")" == 201 ]] || fail "UI delete $width"
+  [[ "$(create_project "$ROOT_ID" "Settings $width" ui-settings-$width public "$TMP/ui-settings-$width.json")" == 201 ]] || fail "UI settings $width"
+  [[ "$(create_project "$ROOT_ID" "Delete $width" ui-delete-$width public "$TMP/ui-delete-$width.json")" == 201 ]] || fail "UI delete $width"
 done
 for index in $(seq -w 1 11); do
-  [[ "$(create_project 0 Page page-$index public "$TMP/page-$index.json")" == 201 ]] || fail "pagination project $index"
+  [[ "$(create_project 0 "Page $index" page-$index public "$TMP/page-$index.json")" == 201 ]] || fail "pagination project $index"
 done
 pass "project and lifecycle fixtures through real Gitaly"
 
@@ -235,8 +237,10 @@ pass "real repository with Unicode/XSS/binary/large/refs/pagination fixtures"
 
 step project-list-and-visibility-api
 curl --disable --silent --fail --dump-header "$TMP/anonymous-list.headers" "$BASE/api/v4/projects?per_page=5&page=1" > "$TMP/anonymous-list.json"
-grep -q '"path":"repo"' "$TMP/anonymous-list.json" || fail "anonymous public list"
-! grep -q 'internal-repo\|private-repo' "$TMP/anonymous-list.json" || fail "anonymous list leaked nonpublic"
+grep -q '"path":"page-' "$TMP/anonymous-list.json" || fail "anonymous public list page"
+curl --disable --silent --fail "$BASE/api/v4/projects?per_page=100" > "$TMP/anonymous-list-all.json"
+grep -q '"path":"repo"' "$TMP/anonymous-list-all.json" || fail "anonymous public list"
+! grep -q 'internal-repo\|private-repo' "$TMP/anonymous-list-all.json" || fail "anonymous list leaked nonpublic"
 [[ "$(sed -n 's/^X-Total-Pages: \([0-9]*\).*/\1/ip' "$TMP/anonymous-list.headers" | tr -d '\r')" -ge 2 ]] || fail "project pagination headers"
 [[ "$(call anonymous GET '/api/v4/projects?search=Stage%203%20repository%20fixture&per_page=100' '' "$TMP/search.json")" == 200 ]] || fail "project search"
 grep -q '"path":"repo"' "$TMP/search.json" || fail "search description"

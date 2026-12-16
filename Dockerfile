@@ -29,12 +29,6 @@ ARG VERSION=0.4.0
 ARG REVISION=unknown
 ARG GITLAB_CE_BASELINE=19.6.3
 ARG S6_OVERLAY_VERSION=3.2.1.0
-LABEL org.opencontainers.image.title="Forteria" \
-      org.opencontainers.image.description="Forteria all-in-one technical foundation" \
-      org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.revision="${REVISION}" \
-      org.opencontainers.image.source="https://github.com/forteria/forteria" \
-      dev.forteria.gitlab-ce-baseline="${GITLAB_CE_BASELINE}"
 ENV DEBIAN_FRONTEND=noninteractive \
     PATH="/command:/usr/lib/postgresql/16/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
     LD_LIBRARY_PATH="/opt/forteria/lib" \
@@ -91,6 +85,12 @@ RUN chmod 0755 /usr/local/bin/forteria-entrypoint && \
     find /etc/s6-overlay/s6-rc.d -name run -type f -exec chmod 0755 {} + && \
     mkdir -p /etc/forteria /var/lib/forteria/run && \
     nginx -t
+LABEL org.opencontainers.image.title="Forteria" \
+      org.opencontainers.image.description="Forteria all-in-one technical foundation" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.source="https://github.com/forteria/forteria" \
+      dev.forteria.gitlab-ce-baseline="${GITLAB_CE_BASELINE}"
 VOLUME ["/etc/forteria", "/var/lib/forteria"]
 EXPOSE 8080
 STOPSIGNAL SIGTERM
