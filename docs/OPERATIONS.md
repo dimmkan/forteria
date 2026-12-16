@@ -25,15 +25,25 @@ Entrypoint идемпотентно создаёт PostgreSQL cluster, role/data
 
 ## Технические пользователи, проекты и PAT
 
-Открытого setup endpoint и default administrator/password нет. Локальный администратор runtime использует `docker exec` и `forteriactl`:
+Открытого setup endpoint и default administrator/password нет. Для первого browser-пользователя на fresh production install sign-up не включается. Локальный администратор передаёт пароль только через stdin; `docker exec` используется с `-i`, без `-t`:
 
 ```bash
-docker exec forteria-stage1 forteriactl user create --username alice
+curl --fail http://127.0.0.1:18080/auth/config
+# Ожидаемый ответ: {"signup_enabled":false}
+IFS= read -r -s -p 'Bootstrap password: ' password
+printf '\n'
+printf '%s\n' "$password" | docker exec -i forteria-stage1 \
+  forteriactl user create --username alice --password-stdin
+unset password
 docker exec forteria-stage1 forteriactl project create \
   --owner alice --path demo --name demo --visibility private
 docker exec forteria-stage1 forteriactl project get --id 1
 docker exec forteria-stage1 forteriactl project delete --id 1
 ```
+
+`--password-stdin` читает одну строку без echo, применяет общую Argon2id policy и сохраняет encoded hash с salt и параметрами. Пароль нельзя передавать через argv, environment или URL. Интерактивный terminal stdin отклоняется: используйте показанный pipe. После создания пользователь входит через обычный HTTPS browser login.
+
+Вызов `forteriactl user create --username <name>` без `--password-stdin` сохранён для существующих сценариев PAT-only provisioning. Такой пользователь имеет `password_hash=NULL` и не может войти в browser UI до отдельного безопасного provision пароля; отсутствие пароля не является успешным browser bootstrap.
 
 Create повторно использует существующий logical project и immutable physical path. Delete идемпотентен; tombstone остаётся `deleted`, а повторный create того же project не создаёт repository заново.
 

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"strconv"
@@ -51,13 +52,33 @@ func run() error {
 	store := projects.NewStore(db.DB)
 	lifecycle := repositories.NewLifecycle(db.DB, gitalyClient)
 	tokens := auth.NewTokenService(db.DB)
+	users := auth.NewService(db.DB)
 	args := os.Args[3:]
 	switch os.Args[1] + " " + os.Args[2] {
 	case "user create":
 		flags := flag.NewFlagSet("user create", flag.ContinueOnError)
 		username := flags.String("username", "", "username")
+		passwordStdin := flags.Bool("password-stdin", false, "read the browser password from standard input")
 		if err := flags.Parse(args); err != nil {
 			return err
+		}
+		if flags.NArg() != 0 {
+			return errors.New("unexpected positional arguments")
+		}
+		if *passwordStdin {
+			info, err := os.Stdin.Stat()
+			if err != nil || info.Mode()&os.ModeCharDevice != 0 {
+				return errors.New("password must be provided through a pipe or file on stdin")
+			}
+			password, err := readPassword(os.Stdin)
+			if err != nil {
+				return err
+			}
+			user, err := users.CreateWithPassword(ctx, *username, password)
+			if err != nil {
+				return err
+			}
+			return writeJSON(user)
 		}
 		user, err := store.CreateUser(ctx, *username)
 		if err != nil {
@@ -165,6 +186,22 @@ func run() error {
 	default:
 		return errors.New("unknown command")
 	}
+}
+
+func readPassword(input io.Reader) (string, error) {
+	contents, err := io.ReadAll(io.LimitReader(input, 130))
+	if err != nil || len(contents) > 129 {
+		return "", errors.New("invalid password input")
+	}
+	password := string(contents)
+	if strings.HasSuffix(password, "\n") {
+		password = strings.TrimSuffix(password, "\n")
+		password = strings.TrimSuffix(password, "\r")
+	}
+	if strings.ContainsAny(password, "\r\n") {
+		return "", errors.New("password input must contain exactly one line")
+	}
+	return password, nil
 }
 
 func parseIDFlags(name string, args []string) (int64, error) {

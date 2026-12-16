@@ -35,10 +35,21 @@ func NewService(db *sql.DB) *Service {
 }
 
 func (s *Service) Register(ctx context.Context, username, email, name, password string) (User, error) {
-	username = strings.TrimSpace(username)
 	email = strings.TrimSpace(email)
 	name = strings.TrimSpace(name)
-	if !namespaces.ValidPath(username, true) || !validEmail(email) || name == "" || utf8.RuneCountInString(name) > 255 {
+	if !validEmail(email) || name == "" || utf8.RuneCountInString(name) > 255 {
+		return User{}, ErrInvalidInput
+	}
+	return s.createWithPassword(ctx, username, email, name, password)
+}
+
+func (s *Service) CreateWithPassword(ctx context.Context, username, password string) (User, error) {
+	return s.createWithPassword(ctx, username, "", username, password)
+}
+
+func (s *Service) createWithPassword(ctx context.Context, username, email, name, password string) (User, error) {
+	username = strings.TrimSpace(username)
+	if !namespaces.ValidPath(username, true) {
 		return User{}, ErrInvalidInput
 	}
 	hash, err := HashPassword(password)
@@ -66,7 +77,7 @@ func (s *Service) Register(ctx context.Context, username, email, name, password 
 	user.Name = name
 	user.State = "active"
 	err = tx.QueryRowContext(ctx, `
-		INSERT INTO users(username, email, name, password_hash) VALUES ($1, $2, $3, $4)
+		INSERT INTO users(username, email, name, password_hash) VALUES ($1, NULLIF($2, ''), $3, $4)
 		RETURNING id`, username, email, name, hash).Scan(&user.ID)
 	if isUniqueViolation(err) {
 		return User{}, ErrConflict
