@@ -4,6 +4,8 @@ export MSYS_NO_PATHCONV=1
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OLD_IMAGE="${FORTERIA_STAGE1_IMAGE:-forteria:0.2.0}"
 NEW_IMAGE="${FORTERIA_IMAGE:-forteria:0.3.0}"
+BASE_KIND="${FORTERIA_UPGRADE_BASE_KIND:-stage1}"
+EXPECTED_BASE_REVISION="${FORTERIA_UPGRADE_BASE_REVISION:-55a6b24aa239bc74e3430546bdb933aa4841aaad}"
 PORT="${FORTERIA_PORT:-18087}"
 RUN_ID="${FORTERIA_E2E_RUN_ID:-$(date +%s)-$$}"
 NAME="forteria-stage2-upgrade-$RUN_ID"
@@ -49,11 +51,18 @@ chmod 700 "$TMP/askpass"
 export GIT_ASKPASS="$TMP/askpass" GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0=
 
 printf 'STEP=stage1-fixture\n'
-[[ "$(docker image inspect "$OLD_IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" == 55a6b24aa239bc74e3430546bdb933aa4841aaad ]] || {
-  printf 'stage-1 image has unexpected OCI revision\n' >&2; exit 1;
+[[ "$BASE_KIND" == stage1 || "$BASE_KIND" == stage2 ]] || { printf 'unsupported upgrade base kind\n' >&2; exit 1; }
+[[ "$(docker image inspect "$OLD_IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" == "$EXPECTED_BASE_REVISION" ]] || {
+  printf 'upgrade base image has unexpected OCI revision\n' >&2; exit 1;
 }
 docker run -d --name "$NAME" --publish "127.0.0.1:$PORT:8080" --volume "$CONFIG:/etc/forteria" --volume "$DATA:/var/lib/forteria" --stop-timeout 45 "$OLD_IMAGE" > "$TMP/container-id"
 wait_ready
+if [[ "$BASE_KIND" == stage2 ]]; then
+  python -c 'import json,secrets,sys; password=secrets.token_urlsafe(24); json.dump({"username":"alice","email":"alice@example.invalid","name":"Alice","password":password},open(sys.argv[1],"w")); json.dump({"login":"alice","password":password,"next":"/groups"},open(sys.argv[2],"w"))' "$TMP/register.json" "$TMP/login.json"
+  chmod 600 "$TMP/register.json" "$TMP/login.json"
+  [[ "$(curl --disable --silent --output "$TMP/register-response.json" --write-out '%{http_code}' -H 'Content-Type: application/json' --data-binary "@$TMP/register.json" "$BASE/auth/register")" == 201 ]]
+  [[ "$(curl --disable --silent -c "$TMP/alice.cookies" --output "$TMP/login-response.json" --write-out '%{http_code}' -H 'Content-Type: application/json' --data-binary "@$TMP/login.json" "$BASE/auth/login")" == 200 ]]
+fi
 docker exec "$NAME" forteriactl project create --owner alice --path upgrade --name Upgrade --visibility private > "$TMP/project.json"
 PROJECT_ID="$(sed -n 's/.*"id": \?\([0-9][0-9]*\).*/\1/p' "$TMP/project.json" | head -n 1)"
 PROJECT_RELATIVE="$(json_string relative_path < "$TMP/project.json")"
@@ -73,7 +82,15 @@ docker rm "$NAME" > /dev/null
 printf 'STEP=upgrade-to-stage2\n'
 run_image "$NEW_IMAGE" "$CONFIG" "$DATA"
 [[ "$(docker exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -tAc "SELECT count(*) FROM schema_migrations WHERE version LIKE '000003%'" )" == 1 ]]
+[[ "$(docker exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -tAc "SELECT count(*) FROM schema_migrations WHERE version LIKE '000004%'" )" == 1 ]]
 [[ "$(docker exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -tAc "SELECT full_path FROM namespaces WHERE owner_id=1")" == alice ]]
+if [[ "$BASE_KIND" == stage2 ]]; then
+  [[ "$(curl --disable --silent -b "$TMP/alice.cookies" --output "$TMP/upgraded-user.json" --write-out '%{http_code}' "$BASE/api/v4/user")" == 200 ]]
+  [[ "$(curl --disable --silent -b "$TMP/alice.cookies" -c "$TMP/alice.cookies" --output "$TMP/upgraded-csrf.json" --write-out '%{http_code}' "$BASE/auth/csrf")" == 200 ]]
+  UPGRADED_CSRF="$(json_string csrf_token < "$TMP/upgraded-csrf.json")"
+  [[ "$(curl --disable --silent -b "$TMP/alice.cookies" -H "X-CSRF-Token: $UPGRADED_CSRF" -H 'Content-Type: application/json' --data '{"name":"Upgraded","path":"upgraded-browser","visibility":"private"}' --output "$TMP/upgraded-group.json" --write-out '%{http_code}' "$BASE/api/v4/groups")" == 201 ]]
+  printf 'UPGRADE_STAGE2_BROWSER_SESSION=PASS\n'
+fi
 [[ "$(docker exec "$NAME" forteriactl project get --id "$PROJECT_ID" | json_string relative_path)" == "$PROJECT_RELATIVE" ]]
 git -C "$TMP/repository" fetch origin > "$TMP/upgrade-fetch.log" 2>&1
 [[ "$(git -C "$TMP/repository" rev-parse origin/main)" == "$FIXTURE_SHA" ]]

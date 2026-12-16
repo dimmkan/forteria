@@ -164,7 +164,17 @@ Upgrade проверяется с OCI revision `55a6b24aa239bc74e3430546bdb933aa
 После migration откат на stage-1 image с текущими volumes несовместим: stage-1 code не знает новые обязательные namespace fields и constraints. Rollback выполняется только cold restore предварительно созданного backup в новые пустые volumes, с последующим запуском совместимого image. Существующие пользовательские volumes не удаляются.
 
 ```bash
-FORTERIA_IMAGE=forteria:0.3.0-dev FORTERIA_PORT=18087 ./scripts/stage2-upgrade-e2e.sh
+FORTERIA_IMAGE=forteria:0.3.0-review-fixes FORTERIA_PORT=18087 ./scripts/stage2-upgrade-e2e.sh
 ```
 
-Suite создаёт disposable stage-1 fixture, проверяет PAT push/fetch после upgrade, migration version, immutable `relative_path`, cold backup и restore в новые volumes. Результаты `STAGE2_UPGRADE_E2E_RESULT=PASS` и `COLD_BACKUP_RESTORE=PASS` подтверждают именно эти сценарии.
+Для additive session migration дополнительно проверяется upgrade с предыдущего stage-2 image `b3a82633…`, включая сохранение browser session и последующую authenticated CSRF rotation:
+
+```bash
+FORTERIA_IMAGE=forteria:0.3.0-review-fixes \
+FORTERIA_STAGE1_IMAGE=forteria-stage2-review-b3a82633:local \
+FORTERIA_UPGRADE_BASE_KIND=stage2 \
+FORTERIA_UPGRADE_BASE_REVISION=b3a82633efefafe65b6025b9741e1ada82a5eaeb \
+FORTERIA_PORT=18089 ./scripts/stage2-upgrade-e2e.sh
+```
+
+Suite создаёт disposable base fixture, проверяет PAT push/fetch после upgrade, migration versions `000003`/`000004`, immutable `relative_path`, cold backup и restore в новые volumes. Результаты `STAGE2_UPGRADE_E2E_RESULT=PASS` и `COLD_BACKUP_RESTORE=PASS` подтверждают именно эти сценарии.
