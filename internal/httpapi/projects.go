@@ -255,9 +255,8 @@ func (h *BrowserHandler) requireProjectRole(w http.ResponseWriter, r *http.Reque
 }
 
 func (h *BrowserHandler) projectDTO(r *http.Request, actor *auth.Actor, project projects.Project) projects.Project {
-	base := externalBaseURL(r)
-	project.WebURL = base + "/" + project.PathWithNamespace
-	project.HTTPURLToRepo = base + "/" + project.PathWithNamespace + ".git"
+	project.WebURL = h.externalURL.Project(project.PathWithNamespace, false)
+	project.HTTPURLToRepo = h.externalURL.Project(project.PathWithNamespace, true)
 	if actor != nil {
 		if role, err := h.permissions.EffectiveProjectRole(r.Context(), actor.UserID, project.ID); err == nil {
 			project.AccessLevel = role
@@ -269,20 +268,6 @@ func (h *BrowserHandler) projectDTO(r *http.Request, actor *auth.Actor, project 
 		}
 	}
 	return project
-}
-
-func externalBaseURL(r *http.Request) string {
-	scheme := "https"
-	if forwarded := r.Header.Get("X-Forwarded-Proto"); forwarded == "http" || forwarded == "https" {
-		scheme = forwarded
-	} else if r.TLS == nil {
-		scheme = "http"
-	}
-	host := r.Host
-	if strings.ContainsAny(host, "@/\\\r\n") {
-		host = "localhost"
-	}
-	return scheme + "://" + host
 }
 
 func writeProjectSettingsError(w http.ResponseWriter, err error) {

@@ -83,7 +83,7 @@ func run(logger *slog.Logger) error {
 	)
 	router := httpapi.NewRouter(
 		healthHandler,
-		httpapi.NewBrowserHandler(userService, sessionService, authenticator, groupStore, store, permissionService, repositoryReader, lifecycle, cfg.SignupEnabled, cfg.SecureCookies),
+		httpapi.NewBrowserHandler(userService, sessionService, authenticator, groupStore, store, permissionService, repositoryReader, lifecycle, cfg.SignupEnabled, cfg.SecureCookies, cfg.ExternalURL),
 		httpapi.NewRepositoryHandler(store, authenticator, permissionService, repositoryReader),
 		internalapi.NewHandler(store, permissionService, verifier),
 		githttp.NewAuthorizationHandler(store, tokenService, permissionService, gitalyClient, verifier),

@@ -14,6 +14,7 @@ const fixture = JSON.parse(
   large_size: number;
   owner: string;
   maintainer: string;
+  external_url: string;
 };
 const evidence = "../.cache/stage3-browser";
 const projectRoot = `/${fixture.project_path}`;
@@ -117,7 +118,9 @@ for (const width of [1440, 375]) {
     ).toBeUndefined();
     await page.locator(".clone-dropdown summary").click();
     const cloneURL = await page.getByLabel("Clone with HTTPS").inputValue();
-    expect(cloneURL).toContain("/stage3/team/repo-renamed.git");
+    expect(cloneURL).toBe(
+      `${fixture.external_url}/${fixture.project_path}.git`,
+    );
     expect(cloneURL).not.toContain("forteria_pat");
     expect(cloneURL).not.toContain("forteria_session");
     expect(cloneURL).not.toContain("csrf");
@@ -217,6 +220,11 @@ for (const width of [1440, 375]) {
     await expect(
       page.getByText("Repository Object Not Found", { exact: false }),
     ).toBeVisible();
+    await page.goto(`${projectRoot}/-/tree/refs/review2-hidden/secret`);
+    await expect(
+      page.getByText("Repository Object Not Found", { exact: false }),
+    ).toBeVisible();
+    await expect(page.locator(".tree-row")).toHaveCount(0);
     await page.goto(
       `${projectRoot}/-/commit/0000000000000000000000000000000000000000`,
     );

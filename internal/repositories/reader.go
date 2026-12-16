@@ -194,27 +194,16 @@ func (r *Reader) Tags(ctx context.Context, project projects.Project, page Page, 
 	return result, next, nil
 }
 
-func (r *Reader) Tree(ctx context.Context, project projects.Project, ref, treePath string, recursive bool, page Page) ([]TreeEntry, string, error) {
-	explicitRef := ref != ""
-	if ref == "" {
-		var err error
-		ref, err = r.DefaultBranch(ctx, project)
-		if err != nil {
-			return nil, "", err
-		}
-	}
-	exists, err := r.commitExists(ctx, project, ref)
+func (r *Reader) Tree(ctx context.Context, project projects.Project, ref, refType, treePath string, recursive bool, page Page) ([]TreeEntry, string, error) {
+	resolved, err := r.ResolveRevision(ctx, project, ref, refType)
 	if err != nil {
 		return nil, "", err
 	}
-	if !exists {
-		if explicitRef {
-			return nil, "", ErrNotFound
-		}
+	if !resolved.Exists {
 		return []TreeEntry{}, "", nil
 	}
 	stream, err := r.gitaly.Commits().GetTreeEntries(ctx, &gitalypb.GetTreeEntriesRequest{
-		Repository: repository(project), Revision: []byte(ref), Path: []byte(treeEntriesPath(treePath)), Recursive: recursive,
+		Repository: repository(project), Revision: []byte(resolved.Ref), Path: []byte(treeEntriesPath(treePath)), Recursive: recursive,
 		Sort:             gitalypb.GetTreeEntriesRequest_TREES_FIRST_FILESYSTEM,
 		PaginationParams: &gitalypb.PaginationParameter{Limit: int32(page.PerPage), PageToken: page.PageToken},
 		Offset:           int32((page.Number - 1) * page.PerPage),
@@ -267,27 +256,16 @@ func treeEntriesPath(treePath string) string {
 	return treePath
 }
 
-func (r *Reader) Commits(ctx context.Context, project projects.Project, ref string, page Page, webBase string) ([]Commit, string, error) {
-	explicitRef := ref != ""
-	if ref == "" {
-		var err error
-		ref, err = r.DefaultBranch(ctx, project)
-		if err != nil {
-			return nil, "", err
-		}
-	}
-	exists, err := r.commitExists(ctx, project, ref)
+func (r *Reader) Commits(ctx context.Context, project projects.Project, ref, refType string, page Page, webBase string) ([]Commit, string, error) {
+	resolved, err := r.ResolveRevision(ctx, project, ref, refType)
 	if err != nil {
 		return nil, "", err
 	}
-	if !exists {
-		if explicitRef {
-			return nil, "", ErrNotFound
-		}
+	if !resolved.Exists {
 		return []Commit{}, "", nil
 	}
 	stream, err := r.gitaly.Commits().ListCommits(ctx, &gitalypb.ListCommitsRequest{
-		Repository: repository(project), Revisions: []string{ref},
+		Repository: repository(project), Revisions: []string{resolved.Ref},
 		PaginationParams: &gitalypb.PaginationParameter{Limit: int32(page.PerPage), PageToken: page.PageToken},
 		Skip:             uint32((page.Number - 1) * page.PerPage),
 	})
@@ -321,7 +299,11 @@ func (r *Reader) Commits(ctx context.Context, project projects.Project, ref stri
 }
 
 func (r *Reader) Commit(ctx context.Context, project projects.Project, sha, webBase string) (Commit, error) {
-	response, err := r.gitaly.Commits().FindCommit(ctx, &gitalypb.FindCommitRequest{Repository: repository(project), Revision: []byte(sha)})
+	resolved, err := r.ResolveRevision(ctx, project, sha, "commit")
+	if err != nil {
+		return Commit{}, err
+	}
+	response, err := r.gitaly.Commits().FindCommit(ctx, &gitalypb.FindCommitRequest{Repository: repository(project), Revision: []byte(resolved.Ref)})
 	if isMissing(err) {
 		return Commit{}, ErrNotFound
 	}
@@ -343,16 +325,16 @@ type BlobPreview struct {
 	Content string `json:"content"`
 }
 
-func (r *Reader) Preview(ctx context.Context, project projects.Project, ref, filePath string, limit int64) (BlobPreview, error) {
-	if ref == "" {
-		var err error
-		ref, err = r.DefaultBranch(ctx, project)
-		if err != nil {
-			return BlobPreview{}, err
-		}
+func (r *Reader) Preview(ctx context.Context, project projects.Project, ref, refType, filePath string, limit int64) (BlobPreview, error) {
+	resolved, err := r.ResolveRevision(ctx, project, ref, refType)
+	if err != nil {
+		return BlobPreview{}, err
+	}
+	if !resolved.Exists {
+		return BlobPreview{}, ErrNotFound
 	}
 	tree, err := r.gitaly.Commits().TreeEntry(ctx, &gitalypb.TreeEntryRequest{
-		Repository: repository(project), Revision: []byte(ref), Path: []byte(filePath), Limit: 1,
+		Repository: repository(project), Revision: []byte(resolved.Ref), Path: []byte(filePath), Limit: 1,
 	})
 	if err != nil {
 		return BlobPreview{}, err
@@ -416,16 +398,16 @@ type Blob struct {
 	First  *gitalypb.GetBlobResponse
 }
 
-func (r *Reader) Blob(ctx context.Context, project projects.Project, ref, filePath string) (*Blob, error) {
-	if ref == "" {
-		var err error
-		ref, err = r.DefaultBranch(ctx, project)
-		if err != nil {
-			return nil, err
-		}
+func (r *Reader) Blob(ctx context.Context, project projects.Project, ref, refType, filePath string) (*Blob, error) {
+	resolved, err := r.ResolveRevision(ctx, project, ref, refType)
+	if err != nil {
+		return nil, err
+	}
+	if !resolved.Exists {
+		return nil, ErrNotFound
 	}
 	tree, err := r.gitaly.Commits().TreeEntry(ctx, &gitalypb.TreeEntryRequest{
-		Repository: repository(project), Revision: []byte(ref), Path: []byte(filePath), Limit: 1,
+		Repository: repository(project), Revision: []byte(resolved.Ref), Path: []byte(filePath), Limit: 1,
 	})
 	if err != nil {
 		return nil, err

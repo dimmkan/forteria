@@ -73,18 +73,14 @@ func (h *RepositoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.writeCollection(w, r, result, next, err)
 	case route == "tree":
 		recursive, err := parseBool(r.URL.Query().Get("recursive"))
-		if err != nil || !validDecodedRepositoryPath(r.URL.Query().Get("path"), true) || !validRef(r.URL.Query().Get("ref")) {
+		if err != nil || !validDecodedRepositoryPath(r.URL.Query().Get("path"), true) {
 			writeAPIError(w, http.StatusBadRequest, "400 Bad Request")
 			return
 		}
-		result, next, err := h.reader.Tree(r.Context(), project, r.URL.Query().Get("ref"), r.URL.Query().Get("path"), recursive, page)
+		result, next, err := h.reader.Tree(r.Context(), project, r.URL.Query().Get("ref"), r.URL.Query().Get("ref_type"), r.URL.Query().Get("path"), recursive, page)
 		h.writeCollection(w, r, result, next, err)
 	case route == "commits":
-		if !validRef(r.URL.Query().Get("ref_name")) {
-			writeAPIError(w, http.StatusBadRequest, "400 Bad Request")
-			return
-		}
-		result, next, err := h.reader.Commits(r.Context(), project, r.URL.Query().Get("ref_name"), page, webBase)
+		result, next, err := h.reader.Commits(r.Context(), project, r.URL.Query().Get("ref_name"), r.URL.Query().Get("ref_type"), page, webBase)
 		h.writeCollection(w, r, result, next, err)
 	case strings.HasPrefix(route, "commits/"):
 		sha := strings.TrimPrefix(route, "commits/")
@@ -100,11 +96,11 @@ func (h *RepositoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeAPIJSON(w, http.StatusOK, result)
 	case strings.HasPrefix(route, "files/") && strings.HasSuffix(route, "/metadata"):
 		filePath := strings.TrimSuffix(strings.TrimPrefix(route, "files/"), "/metadata")
-		if !validDecodedRepositoryPath(filePath, false) || !validRef(r.URL.Query().Get("ref")) {
+		if !validDecodedRepositoryPath(filePath, false) {
 			writeAPIError(w, http.StatusBadRequest, "400 Bad Request")
 			return
 		}
-		result, err := h.reader.Preview(r.Context(), project, r.URL.Query().Get("ref"), filePath, 1<<20)
+		result, err := h.reader.Preview(r.Context(), project, r.URL.Query().Get("ref"), r.URL.Query().Get("ref_type"), filePath, 1<<20)
 		if err != nil {
 			h.writeError(w, err, "404 File Not Found")
 			return
@@ -112,7 +108,7 @@ func (h *RepositoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeAPIJSON(w, http.StatusOK, result)
 	case strings.HasPrefix(route, "files/") && strings.HasSuffix(route, "/raw"):
 		filePath := strings.TrimSuffix(strings.TrimPrefix(route, "files/"), "/raw")
-		if !validDecodedRepositoryPath(filePath, false) || !validRef(r.URL.Query().Get("ref")) {
+		if !validDecodedRepositoryPath(filePath, false) {
 			writeAPIError(w, http.StatusBadRequest, "400 Bad Request")
 			return
 		}
@@ -127,7 +123,7 @@ func (h *RepositoryHandler) authenticate(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *RepositoryHandler) rawBlob(w http.ResponseWriter, r *http.Request, project projects.Project, filePath string) {
-	blob, err := h.reader.Blob(r.Context(), project, r.URL.Query().Get("ref"), filePath)
+	blob, err := h.reader.Blob(r.Context(), project, r.URL.Query().Get("ref"), r.URL.Query().Get("ref_type"), filePath)
 	if err != nil {
 		h.writeError(w, err, "404 File Not Found")
 		return

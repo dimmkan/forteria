@@ -36,6 +36,7 @@ run_image() {
   docker run -d --name "$NAME" --publish "127.0.0.1:$PORT:8080" \
     --volume "$config:/etc/forteria" --volume "$data:/var/lib/forteria" \
     --env FORTERIA_ENV=development --env FORTERIA_SECURE_COOKIES=false --env FORTERIA_SIGNUP_ENABLED=true \
+    --env FORTERIA_EXTERNAL_URL="$BASE" \
     --stop-timeout 45 "$image" > "$TMP/container-id"
   wait_ready
 }

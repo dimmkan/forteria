@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"forteria.dev/forteria/internal/weburl"
 )
 
 const (
@@ -16,6 +18,7 @@ const (
 	defaultTimeout           = 2 * time.Second
 	defaultShutdown          = 15 * time.Second
 	defaultReconcileInterval = 5 * time.Second
+	defaultExternalURL       = "http://127.0.0.1:18080"
 )
 
 type Config struct {
@@ -33,6 +36,7 @@ type Config struct {
 	SecureCookies       bool
 	SessionTTL          time.Duration
 	Environment         string
+	ExternalURL         string
 }
 
 func Load() (Config, error) {
@@ -53,6 +57,9 @@ func Load() (Config, error) {
 	}
 	if cfg.Environment == "development" {
 		cfg.SecureCookies = false
+		cfg.ExternalURL = value("FORTERIA_EXTERNAL_URL", defaultExternalURL)
+	} else {
+		cfg.ExternalURL = os.Getenv("FORTERIA_EXTERNAL_URL")
 	}
 
 	var err error
@@ -95,6 +102,7 @@ func Load() (Config, error) {
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
 	}
+	cfg.ExternalURL, _ = weburl.Normalize(cfg.ExternalURL)
 	return cfg, nil
 }
 
@@ -134,6 +142,13 @@ func (c Config) Validate() error {
 	}
 	if c.Environment == "production" && !c.SecureCookies {
 		return fmt.Errorf("FORTERIA_SECURE_COOKIES cannot be disabled in production")
+	}
+	externalURL, err := weburl.Normalize(c.ExternalURL)
+	if err != nil {
+		return err
+	}
+	if c.Environment != "development" && !strings.HasPrefix(externalURL, "https://") {
+		return fmt.Errorf("FORTERIA_EXTERNAL_URL must use https in production")
 	}
 	return nil
 }

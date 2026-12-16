@@ -49,6 +49,7 @@ docker run -d --name "$NAME" \
   --volume "$CONFIG_VOLUME:/etc/forteria" --volume "$DATA_VOLUME:/var/lib/forteria" \
   --volume "$(docker_path "$TMP/control"):/control" \
   --env FORTERIA_ENV=development --env FORTERIA_SECURE_COOKIES=false \
+  --env FORTERIA_EXTERNAL_URL="http://127.0.0.1:8080" \
   --stop-timeout 45 "$IMAGE" > "$TMP/container-id"
 wait_ready
 

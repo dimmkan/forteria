@@ -21,11 +21,23 @@ FORTERIA_ENV="${FORTERIA_ENV:-production}"
 FORTERIA_SIGNUP_ENABLED="${FORTERIA_SIGNUP_ENABLED:-false}"
 FORTERIA_SECURE_COOKIES="${FORTERIA_SECURE_COOKIES:-true}"
 FORTERIA_SESSION_TTL="${FORTERIA_SESSION_TTL:-168h}"
+if [ "$FORTERIA_ENV" = development ]; then
+  FORTERIA_EXTERNAL_URL="${FORTERIA_EXTERNAL_URL:-http://127.0.0.1:18080}"
+else
+  FORTERIA_EXTERNAL_URL="${FORTERIA_EXTERNAL_URL:-}"
+fi
+case "$FORTERIA_EXTERNAL_URL" in *[$'\r\n\t ']* ) fail "invalid FORTERIA_EXTERNAL_URL" ;; esac
 case "$FORTERIA_ENV" in production|development) ;; *) fail "invalid FORTERIA_ENV" ;; esac
 case "$FORTERIA_SIGNUP_ENABLED" in true|false) ;; *) fail "invalid FORTERIA_SIGNUP_ENABLED" ;; esac
 case "$FORTERIA_SECURE_COOKIES" in true|false) ;; *) fail "invalid FORTERIA_SECURE_COOKIES" ;; esac
 if [ "$FORTERIA_ENV" = production ] && [ "$FORTERIA_SECURE_COOKIES" != true ]; then
   fail "secure cookies are required in production"
+fi
+if [ "$FORTERIA_ENV" = production ]; then
+  case "$FORTERIA_EXTERNAL_URL" in
+    https://*) ;;
+    *) fail "FORTERIA_EXTERNAL_URL must be an explicit HTTPS URL in production" ;;
+  esac
 fi
 
 install -d -m 0750 -o root -g git "$CONFIG_DIR" "$CONFIG_DIR/secrets"
@@ -67,6 +79,7 @@ FORTERIA_ENV=$FORTERIA_ENV
 FORTERIA_SIGNUP_ENABLED=$FORTERIA_SIGNUP_ENABLED
 FORTERIA_SECURE_COOKIES=$FORTERIA_SECURE_COOKIES
 FORTERIA_SESSION_TTL=$FORTERIA_SESSION_TTL
+FORTERIA_EXTERNAL_URL=$FORTERIA_EXTERNAL_URL
 EOF
 chmod 0640 "$CONFIG_DIR/forteria.env"
 chown root:git "$CONFIG_DIR/forteria.env"

@@ -105,7 +105,7 @@ export function resolveRef(
   }
   const separator = tail.indexOf("/");
   const possibleSHA = separator < 0 ? tail : tail.slice(0, separator);
-  if (/^[0-9a-f]{7,40}$/i.test(possibleSHA)) {
+  if (/^[0-9a-f]{40}$/i.test(possibleSHA)) {
     return {
       ref: possibleSHA,
       type: "commit",

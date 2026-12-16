@@ -135,9 +135,30 @@ ACTUAL_REVISION="$(docker image inspect "$IMAGE" --format '{{index .Config.Label
 docker run -d --name "$NAME" --publish "127.0.0.1:$PORT:8080" \
   --volume "$CONFIG_VOLUME:/etc/forteria" --volume "$DATA_VOLUME:/var/lib/forteria" \
   --env FORTERIA_ENV=development --env FORTERIA_SECURE_COOKIES=false --env FORTERIA_SIGNUP_ENABLED=true \
+  --env FORTERIA_EXTERNAL_URL="$BASE" \
   --stop-timeout 45 "$IMAGE" > "$TMP/container-id"
 wait_ready
 pass "production image fresh install and readiness"
+
+step startup-external-url-validation
+expect_invalid_config() {
+  local name="$1" external="$2" expected="$3" status output
+  set +e
+  output="$(docker run --rm --entrypoint forteria-server \
+    --env FORTERIA_DATABASE_URL='postgres://forteria@localhost/forteria?sslmode=disable' \
+    --env FORTERIA_GITALY_SOCKET=/run/gitaly.socket --env FORTERIA_GITALY_TOKEN_FILE=/run/token \
+    --env FORTERIA_WORKHORSE_HEALTH_SOCKET=/run/workhorse.socket --env FORTERIA_WORKHORSE_SECRET_FILE=/run/workhorse.secret \
+    --env FORTERIA_SHELL_SECRET_FILE=/run/shell.secret --env FORTERIA_EXTERNAL_URL="$external" "$IMAGE" 2>&1)"
+  status=$?
+  set -e
+  printf '%s\n' "$output" > "$TMP/config-$name.log"
+  [[ "$status" -ne 0 && "$output" == *"$expected"* ]] || fail "invalid external URL config $name"
+}
+expect_invalid_config missing '' 'FORTERIA_EXTERNAL_URL is required'
+expect_invalid_config insecure 'http://git.example.com' 'FORTERIA_EXTERNAL_URL must use https in production'
+expect_invalid_config userinfo 'https://user@example.com' 'FORTERIA_EXTERNAL_URL must not contain userinfo'
+expect_invalid_config subpath 'https://git.example.com/subpath' 'path-based deployment is not supported'
+pass "malformed and insecure production external URL configuration rejected"
 
 step users-and-namespaces
 for user in owner maintainer developer reporter guest outsider; do register "$user"; done
@@ -193,7 +214,8 @@ done
 pass "project and lifecycle fixtures through real Gitaly"
 
 step real-git-repository
-REPO_URL="$BASE/stage3/team/repo.git"
+REPO_URL="$(json_string http_url_to_repo < "$TMP/repo.json")"
+[[ "$REPO_URL" == "$BASE/stage3/team/repo.git" ]] || fail "configured clone URL"
 git_as owner "$OWNER_PAT" clone "$REPO_URL" "$TMP/repository" > "$TMP/clone.log" 2>&1
 git -C "$TMP/repository" config user.name Stage3
 git -C "$TMP/repository" config user.email stage3@example.invalid
@@ -261,6 +283,10 @@ docker run --rm --add-host host.docker.internal:host-gateway \
   --entrypoint sh "$IMAGE" /encoded-fixture.sh > "$TMP/encoded-fixture.log" 2>&1
 git -C "$TMP/repository" fetch origin main > "$TMP/fetch-encoded.log" 2>&1
 MAIN_SHA="$(git -C "$TMP/repository" rev-parse origin/main)"
+git_as owner "$OWNER_PAT" -C "$TMP/repository" push origin "$MAIN_SHA:refs/review2-hidden/secret" "$MAIN_SHA:stash" > "$TMP/push-custom-refs.log" 2>&1
+refspecs=()
+for index in $(seq -w 1 105); do refspecs+=("$MAIN_SHA:refs/heads/review/page-$index"); done
+git_as owner "$OWNER_PAT" -C "$TMP/repository" push origin "${refspecs[@]}" > "$TMP/push-paginated-refs.log" 2>&1
 pass "real repository with Unicode/XSS/binary/large/refs/pagination fixtures"
 
 step project-list-and-visibility-api
@@ -283,6 +309,18 @@ grep -q 'internal-repo' "$TMP/outsider-list.json" || fail "authenticated interna
 [[ "$(call owner GET /api/v4/projects/$PRIVATE_ID '' "$TMP/owner-private.json")" == 200 ]] || fail "owner private show"
 pass "project list/search/pagination and public/internal/private visibility"
 
+step external-url-header-policy
+for header in \
+  'Host: attacker.example:8443' \
+  'X-Forwarded-Host: attacker.example' \
+  'Forwarded: host=attacker.example;proto=https' \
+  'X-Forwarded-Proto: https'; do
+  curl --disable --silent --show-error --fail -H "$header" "$BASE/api/v4/projects/$PROJECT_ID" > "$TMP/external-url.json"
+  python -c 'import json,sys; d=json.load(sys.stdin); base=sys.argv[1]; path=d["path_with_namespace"]; assert d["web_url"]==base+"/"+path; assert d["http_url_to_repo"]==base+"/"+path+".git"' \
+    "$BASE" < "$TMP/external-url.json" || fail "untrusted header changed external URLs: $header"
+done
+pass "configured external origin is immutable across hostile request headers"
+
 step repository-read-contract
 [[ "$(call anonymous GET "/api/v4/projects/$EMPTY_ID/repository/tree" '' "$TMP/empty-tree.json")" == 200 ]] || fail "empty root"
 [[ "$(tr -d '[:space:]' < "$TMP/empty-tree.json")" == '[]' ]] || fail "empty root not []"
@@ -303,6 +341,43 @@ grep -Eiq '^Content-Disposition: attachment' "$TMP/raw.headers" || fail "raw att
 [[ "$(call anonymous GET "/api/v4/projects/$PROJECT_ID/repository/files/unicode%2F%D1%84%D0%B0%D0%B9%D0%BB%20%23%3F%20100%25.txt/raw?ref=main" '' "$TMP/unicode-raw.txt")" == 200 ]] || fail "Unicode raw"
 grep -q 'Unicode <script>' "$TMP/unicode-raw.txt" || fail "Unicode raw content"
 pass "tree/ref/missing states, bounded preview and streaming raw byte identity"
+
+step revision-allowlist-security
+forbidden_refs=(
+  'refs/review2-hidden/secret' 'stash' 'refs/remotes/origin/hidden' 'refs/pull/1/head'
+  'refs/merge-requests/1/head' 'refs/changes/1' 'refs/notes/hidden' 'refs/bisect/bad'
+  'refs/worktree/private' 'HEAD~1' 'HEAD^' 'main^{commit}' 'main:README.md'
+  'main@{1}' ':/Initial' '../secret' 'main..other' "${MAIN_SHA:0:8}"
+)
+for raw_ref in "${forbidden_refs[@]}"; do
+  encoded_ref="$(python -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1],safe=""))' "$raw_ref")"
+  for route in \
+    "repository/tree?ref=$encoded_ref" \
+    "repository/files/README.md/raw?ref=$encoded_ref" \
+    "repository/files/README.md/metadata?ref=$encoded_ref" \
+    "repository/commits?ref_name=$encoded_ref"; do
+    [[ "$(call anonymous GET "/api/v4/projects/$PROJECT_ID/$route" '' "$TMP/forbidden-ref.json")" == 404 ]] || fail "forbidden revision accepted: $raw_ref $route"
+  done
+done
+for raw_ref in "$MAIN_SHA" 'main' 'feature/nested' 'release/v1' 'refs/heads/feature/nested' 'refs/tags/release/v1' 'review/page-105'; do
+  encoded_ref="$(python -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1],safe=""))' "$raw_ref")"
+  for route in \
+    "repository/tree?ref=$encoded_ref" \
+    "repository/files/README.md/raw?ref=$encoded_ref" \
+    "repository/files/README.md/metadata?ref=$encoded_ref" \
+    "repository/commits?ref_name=$encoded_ref"; do
+    [[ "$(call anonymous GET "/api/v4/projects/$PROJECT_ID/$route" '' "$TMP/allowed-ref.json")" == 200 ]] || fail "real revision rejected: $raw_ref $route"
+  done
+done
+[[ "$(call anonymous GET "/api/v4/projects/$PROJECT_ID/repository/tree?ref=same%2Fname" '' "$TMP/ambiguous-branch.json")" == 200 ]] || fail "ambiguous default branch"
+grep -q 'branch-marker.txt' "$TMP/ambiguous-branch.json" || fail "ambiguous default is not branch"
+[[ "$(call anonymous GET "/api/v4/projects/$PROJECT_ID/repository/tree?ref=same%2Fname&ref_type=branch" '' "$TMP/typed-branch.json")" == 200 ]] || fail "typed branch"
+grep -q 'branch-marker.txt' "$TMP/typed-branch.json" || fail "ref_type=branch content"
+[[ "$(call anonymous GET "/api/v4/projects/$PROJECT_ID/repository/tree?ref=same%2Fname&ref_type=tag" '' "$TMP/typed-tag.json")" == 200 ]] || fail "typed tag"
+! grep -q 'branch-marker.txt' "$TMP/typed-tag.json" || fail "ref_type=tag content"
+[[ "$(call anonymous GET "/api/v4/projects/$PROJECT_ID/repository/commits/$MAIN_SHA" '' "$TMP/full-sha-summary.json")" == 200 ]] || fail "full SHA summary"
+[[ "$(call anonymous GET "/api/v4/projects/$PROJECT_ID/repository/commits/${MAIN_SHA:0:8}" '' "$TMP/short-sha-summary.json")" == 404 ]] || fail "abbreviated SHA summary"
+pass "allowlisted real refs, full SHA, ref_type and all-pages lookup; arbitrary revisions rejected"
 
 step pat-and-csrf-policy
 for scope in read_repository write_repository; do
@@ -370,8 +445,8 @@ pass "delete lifecycle, idempotency, repository removal and tombstone semantics"
 
 step browser-fixture
 mkdir -p "$ROOT/.cache/stage3-browser"
-python -c 'import json,sys; json.dump({"project_id":int(sys.argv[1]),"project_path":"stage3/team/repo-renamed","empty_path":"stage3/team/empty","private_path":"private-stage3/private-repo","internal_path":"internal-stage3/internal-repo","main_sha":sys.argv[2],"large_size":1100000,"owner":"owner","maintainer":"maintainer"},open(sys.argv[3],"w"))' \
-  "$PROJECT_ID" "$MAIN_SHA" "$ROOT_NATIVE/.cache/stage3-browser/fixture.json"
+python -c 'import json,sys; json.dump({"project_id":int(sys.argv[1]),"project_path":"stage3/team/repo-renamed","empty_path":"stage3/team/empty","private_path":"private-stage3/private-repo","internal_path":"internal-stage3/internal-repo","main_sha":sys.argv[2],"large_size":1100000,"owner":"owner","maintainer":"maintainer","external_url":sys.argv[4]},open(sys.argv[3],"w"))' \
+  "$PROJECT_ID" "$MAIN_SHA" "$ROOT_NATIVE/.cache/stage3-browser/fixture.json" "$BASE"
 chmod 600 "$ROOT/.cache/stage3-browser/fixture.json"
 FORTERIA_BASE_URL="$BASE" FORTERIA_STAGE3_FIXTURE="$ROOT_NATIVE/.cache/stage3-browser/fixture.json" \
   STAGE3_OWNER_PASSWORD="$TEST_PASSWORD" STAGE3_MAINTAINER_PASSWORD="$TEST_PASSWORD" \

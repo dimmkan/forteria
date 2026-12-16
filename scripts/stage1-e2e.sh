@@ -311,6 +311,7 @@ printf 'Stage 1 container: %s\n' "$NAME"
   --publish "127.0.0.1:$PORT:8080" \
   --volume "$CONFIG_VOLUME:/etc/forteria" \
   --volume "$DATA_VOLUME:/var/lib/forteria" \
+  --env FORTERIA_EXTERNAL_URL="https://127.0.0.1:$PORT" \
   --stop-timeout 45 "$IMAGE" > "$TMP/container-id"
 wait_ready
 [[ "$("${DOCKER[@]}" inspect --format '{{.State.Health.Status}}' "$NAME")" == "healthy" ]] || fail "Docker healthcheck"
@@ -471,6 +472,7 @@ printf 'RECREATE_BEGIN time=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   --publish "127.0.0.1:$PORT:8080" \
   --volume "$CONFIG_VOLUME:/etc/forteria" \
   --volume "$DATA_VOLUME:/var/lib/forteria" \
+  --env FORTERIA_EXTERNAL_URL="https://127.0.0.1:$PORT" \
   --stop-timeout 45 "$IMAGE" > "$TMP/recreated-container-id"
 printf 'RECREATE_STARTED time=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 wait_ready

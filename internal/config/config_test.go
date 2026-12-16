@@ -18,6 +18,9 @@ func validConfig() Config {
 		DependencyTimeout:   time.Second,
 		ShutdownTimeout:     time.Second,
 		ReconcileInterval:   time.Second,
+		SecureCookies:       true,
+		Environment:         "production",
+		ExternalURL:         "https://git.example.com",
 	}
 }
 
@@ -66,6 +69,46 @@ func TestValidateRejectsInvalidDatabaseURL(t *testing.T) {
 	}
 }
 
+func TestExternalURLValidation(t *testing.T) {
+	cfg := validConfig()
+	cfg.ExternalURL = ""
+	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "FORTERIA_EXTERNAL_URL") {
+		t.Fatalf("production accepted missing external URL: %v", err)
+	}
+	cfg.ExternalURL = "http://git.example.com"
+	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "https") {
+		t.Fatalf("production accepted insecure external URL: %v", err)
+	}
+	cfg.Environment = "development"
+	cfg.ExternalURL = "http://127.0.0.1:18080/"
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("development external URL rejected: %v", err)
+	}
+}
+
+func TestLoadDevelopmentExternalURLDefault(t *testing.T) {
+	t.Setenv("FORTERIA_ENV", "development")
+	t.Setenv("FORTERIA_EXTERNAL_URL", "")
+	cfg := validConfig()
+	for key, value := range map[string]string{
+		"FORTERIA_DATABASE_URL":            cfg.DatabaseURL,
+		"FORTERIA_GITALY_SOCKET":           cfg.GitalySocket,
+		"FORTERIA_GITALY_TOKEN_FILE":       cfg.GitalyTokenFile,
+		"FORTERIA_WORKHORSE_HEALTH_SOCKET": cfg.WorkhorseHealthSock,
+		"FORTERIA_WORKHORSE_SECRET_FILE":   cfg.WorkhorseSecretFile,
+		"FORTERIA_SHELL_SECRET_FILE":       cfg.ShellSecretFile,
+	} {
+		t.Setenv(key, value)
+	}
+	loaded, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.ExternalURL != "http://127.0.0.1:18080" {
+		t.Fatalf("unexpected development external URL: %q", loaded.ExternalURL)
+	}
+}
+
 func TestLoadTimeouts(t *testing.T) {
 	for key, value := range map[string]string{
 		"FORTERIA_DATABASE_URL":            "postgres://forteria@localhost/forteria?sslmode=disable",
@@ -76,6 +119,7 @@ func TestLoadTimeouts(t *testing.T) {
 		"FORTERIA_SHELL_SECRET_FILE":       "/run/shell.secret",
 		"FORTERIA_DEPENDENCY_TIMEOUT":      "3s",
 		"FORTERIA_SHUTDOWN_TIMEOUT":        "4s",
+		"FORTERIA_ENV":                     "development",
 	} {
 		t.Setenv(key, value)
 	}

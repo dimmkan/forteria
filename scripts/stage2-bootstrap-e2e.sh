@@ -73,6 +73,7 @@ authenticated_get() {
 CURRENT_STEP=fresh-production
 docker run -d --name "$NAME" --publish "127.0.0.1:$PORT:8080" \
   --volume "$CONFIG_VOLUME:/etc/forteria" --volume "$DATA_VOLUME:/var/lib/forteria" \
+  --env FORTERIA_EXTERNAL_URL="https://127.0.0.1:$PORT" \
   --stop-timeout 45 "$IMAGE" > "$TMP/container-id"
 wait_ready
 curl --disable --silent --fail "$BASE/auth/config" > "$TMP/config.json"

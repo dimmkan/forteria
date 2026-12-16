@@ -21,5 +21,7 @@ FORTERIA_GITALY_TOKEN_FILE=$DEV_DIR/secrets/gitaly_token
 FORTERIA_WORKHORSE_HEALTH_SOCKET=$DEV_DIR/run/workhorse-health.socket
 FORTERIA_DEPENDENCY_TIMEOUT=2s
 FORTERIA_SHUTDOWN_TIMEOUT=15s
+FORTERIA_ENV=development
+FORTERIA_EXTERNAL_URL=http://127.0.0.1:8080
 EOF
 printf 'Development dependencies and secrets are ready. Docker runtime: scripts/docker-build.sh\n'

@@ -12,6 +12,7 @@ import (
 	"forteria.dev/forteria/internal/permissions"
 	"forteria.dev/forteria/internal/projects"
 	"forteria.dev/forteria/internal/repositories"
+	"forteria.dev/forteria/internal/weburl"
 )
 
 type BrowserHandler struct {
@@ -23,6 +24,7 @@ type BrowserHandler struct {
 	permissions   *permissions.Service
 	reader        *repositories.Reader
 	lifecycle     *repositories.Lifecycle
+	externalURL   weburl.Builder
 	throttle      *auth.LoginThrottle
 	signupEnabled bool
 	secureCookies bool
@@ -30,10 +32,10 @@ type BrowserHandler struct {
 
 func NewBrowserHandler(users *auth.Service, sessions *auth.SessionService, authenticator *Authenticator, groupStore *groups.Store,
 	projectStore *projects.Store, permissionService *permissions.Service, reader *repositories.Reader, lifecycle *repositories.Lifecycle,
-	signupEnabled, secureCookies bool) *BrowserHandler {
+	signupEnabled, secureCookies bool, externalURL string) *BrowserHandler {
 	return &BrowserHandler{users: users, sessions: sessions, authenticator: authenticator, groups: groupStore,
 		projects: projectStore, permissions: permissionService, reader: reader, lifecycle: lifecycle, throttle: auth.NewLoginThrottle(),
-		signupEnabled: signupEnabled, secureCookies: secureCookies}
+		signupEnabled: signupEnabled, secureCookies: secureCookies, externalURL: weburl.NewBuilder(externalURL)}
 }
 
 func (h *BrowserHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {

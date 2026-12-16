@@ -97,11 +97,7 @@ const visibility = ref("private");
 const project = ref<Project | null>(null);
 const loading = ref(false);
 const error = ref("");
-const cloneURL = computed(() =>
-  project.value
-    ? `${window.location.origin}/${project.value.namespace_path}/${project.value.path}.git`
-    : "",
-);
+const cloneURL = computed(() => project.value?.http_url_to_repo ?? "");
 
 onMounted(async () => {
   namespaces.value = await api<Namespace[]>("/api/v4/namespaces");

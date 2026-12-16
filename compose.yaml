@@ -8,6 +8,10 @@ services:
     image: forteria:0.4.0
     ports:
       - "127.0.0.1:18080:8080"
+    environment:
+      FORTERIA_ENV: development
+      FORTERIA_SECURE_COOKIES: "false"
+      FORTERIA_EXTERNAL_URL: http://127.0.0.1:18080
     volumes:
       - forteria-stage1-config:/etc/forteria
       - forteria-stage1-data:/var/lib/forteria

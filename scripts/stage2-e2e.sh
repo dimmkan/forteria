@@ -192,6 +192,7 @@ step fresh-install
 "${DOCKER[@]}" run -d --name "$NAME" --publish "127.0.0.1:$PORT:8080" \
   --volume "$CONFIG_VOLUME:/etc/forteria" --volume "$DATA_VOLUME:/var/lib/forteria" \
   --env FORTERIA_ENV=development --env FORTERIA_SECURE_COOKIES=false --env FORTERIA_SIGNUP_ENABLED=true \
+  --env FORTERIA_EXTERNAL_URL="$BASE" \
   --stop-timeout 45 "$IMAGE" > "$TMP/container-id"
 wait_ready "$BASE" "$NAME"
 pass "fresh all-in-one install and readiness"
@@ -512,7 +513,7 @@ PROD_NAME="$NAME-production"
 PROD_PORT=$((PORT + 1))
 "${DOCKER[@]}" run -d --name "$PROD_NAME" --publish "127.0.0.1:$PROD_PORT:8080" \
   --volume "$CONFIG_VOLUME-prod:/etc/forteria" --volume "$DATA_VOLUME-prod:/var/lib/forteria" \
-  --env FORTERIA_SIGNUP_ENABLED=true --stop-timeout 45 "$IMAGE" > "$TMP/prod-id"
+  --env FORTERIA_SIGNUP_ENABLED=true --env FORTERIA_EXTERNAL_URL="https://127.0.0.1:$PROD_PORT" --stop-timeout 45 "$IMAGE" > "$TMP/prod-id"
 wait_ready "http://127.0.0.1:$PROD_PORT" "$PROD_NAME"
 PROD_BASE="http://127.0.0.1:$PROD_PORT"
 printf '{"username":"production","email":"production@example.invalid","name":"Production","password":"%s"}' "$TEST_PASSWORD" > "$TMP/prod-register-payload.json"
@@ -543,6 +544,7 @@ DISABLED_PORT=$((PORT + 2))
 "${DOCKER[@]}" run -d --name "$DISABLED_NAME" --publish "127.0.0.1:$DISABLED_PORT:8080" \
   --volume "$CONFIG_VOLUME-disabled:/etc/forteria" --volume "$DATA_VOLUME-disabled:/var/lib/forteria" \
   --env FORTERIA_ENV=development --env FORTERIA_SECURE_COOKIES=false --env FORTERIA_SIGNUP_ENABLED=false \
+  --env FORTERIA_EXTERNAL_URL="http://127.0.0.1:$DISABLED_PORT" \
   --stop-timeout 45 "$IMAGE" > "$TMP/disabled-id"
 wait_ready "http://127.0.0.1:$DISABLED_PORT" "$DISABLED_NAME"
 DISABLED_BASE="http://127.0.0.1:$DISABLED_PORT"

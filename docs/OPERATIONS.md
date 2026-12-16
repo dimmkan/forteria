@@ -190,6 +190,36 @@ Suite создаёт disposable base fixture, проверяет PAT push/fetch 
 
 ## Stage 3 project/repository UI
 
+### Доверенный external URL
+
+`FORTERIA_EXTERNAL_URL` — единственный источник абсолютных project `web_url` и `http_url_to_repo`, включая clone controls и empty-repository instructions. Request `Host`, `Forwarded`, `X-Forwarded-Host` и `X-Forwarded-Proto` на эти значения не влияют. Physical `relative_path` из external URL не формируется и не изменяется.
+
+Production требует явный HTTPS origin и сохраняет `FORTERIA_SECURE_COOKIES=true`:
+
+```bash
+docker run -d \
+  --name forteria-stage1 \
+  --publish 127.0.0.1:18080:8080 \
+  --volume forteria-stage1-config:/etc/forteria \
+  --volume forteria-stage1-data:/var/lib/forteria \
+  --env FORTERIA_EXTERNAL_URL=https://git.example.com \
+  --stop-timeout 45 \
+  forteria:0.4.0
+```
+
+Здесь HTTPS завершается на доверенном proxy перед NGINX; внешние clone/web links остаются HTTPS. Development может использовать фактический local HTTP endpoint:
+
+```bash
+FORTERIA_ENV=development \
+FORTERIA_SECURE_COOKIES=false \
+FORTERIA_EXTERNAL_URL=http://127.0.0.1:18080 \
+  ./scripts/docker-run.sh
+```
+
+Если development variable не задана, используется только детерминированный default `http://127.0.0.1:18080`. Допустим explicit port; trailing `/` нормализуется. Разрешены только `http`/`https`, обязательный hostname и root path пустой или `/`. Userinfo, query, fragment и non-root path отклоняются при startup: path-based deployment текущие NGINX/router не поддерживают. Production без variable или с HTTP/malformed URL не запускается.
+
+При upgrade из stage-1/stage-2 задайте production variable до создания нового container на прежних volumes. Старые images игнорируют эту переменную, новый image требует её; migrations и immutable repository paths от неё не зависят. E2E передаёт фактический scheme/host/port каждого test endpoint, а production fixtures используют HTTPS origin для модели TLS termination.
+
 Версия image: `forteria:0.4.0`. Миграция `000005_project_ui` additive добавляет description; обязательные stage-2 users/sessions/groups/memberships/projects/repositories сохраняются. Upgrade script также проверяет `000005`, две browser sessions и group membership на stage-2 base `6b668c588841941438f35d5f86e380485abeefdc`.
 
 ```bash

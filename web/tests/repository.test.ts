@@ -47,6 +47,11 @@ describe("repository routes", () => {
     expect(resolveRef("release/v1", branches, tags, "tags", false).ref).toBe(
       "release/v1",
     );
+    expect(resolveRef("01234567", branches, tags).type).toBe("");
+    expect(
+      resolveRef("0123456789abcdef0123456789abcdef01234567", branches, tags)
+        .type,
+    ).toBe("commit");
   });
 
   it("encodes every repository segment without losing slashes", () => {
