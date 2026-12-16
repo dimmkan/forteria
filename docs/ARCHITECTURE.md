@@ -18,7 +18,7 @@ flowchart LR
   G --> R[(Repository storage)]
 ```
 
-Go Control Plane — один модульный монолит. `httpapi` публикует browser/API и health; `internalapi` слушает только loopback или Unix socket и аутентифицирует Workhorse/Gitaly отдельными секретами. `auth`, `namespaces`, `groups`, `projects`, `permissions`, `repositories`, `gitaly`, `githttp` содержат доменные порты и orchestration. `database`, `config`, `observability` — инфраструктура. Vue никогда не вызывает Gitaly.
+Go Control Plane — один модульный монолит. `httpapi` публикует browser/API и health; `internalapi` слушает только loopback или Unix socket и аутентифицирует Workhorse/Gitaly отдельными секретами. `httpapi.Authenticator` централизованно применяет PAT route policy до resource lookup/mutation: repository-only scopes не разрешают general API, а новые PAT routes по умолчанию запрещены. `auth`, `namespaces`, `groups`, `projects`, `permissions`, `repositories`, `gitaly`, `githttp` содержат доменные порты и orchestration. `database`, `config`, `observability` — инфраструктура. Vue никогда не вызывает Gitaly.
 
 `cmd/server` — единственный активный процесс приложения. `cmd/worker` зарезервирован для recovery и фоновых задач следующих этапов; `cmd/forteriactl` — для администрирования и защищённого bootstrap. Пустые команды не выполняют бизнес-операций.
 

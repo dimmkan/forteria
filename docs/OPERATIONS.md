@@ -153,6 +153,15 @@ Production отклоняет `FORTERIA_SECURE_COOKIES=false`. HTTPS termination
 
 Browser login throttle process-local: пять неудачных попыток по remote address/login блокируют дальнейшие попытки на минуту. Дополнительный distributed rate limit остаётся задачей последующего horizontal scaling этапа.
 
+Fresh production bootstrap и реальный Chromium login/logout проверяются без включения sign-up:
+
+```bash
+FORTERIA_IMAGE=forteria:0.3.0-review-fixes FORTERIA_PORT=18088 \
+  ./scripts/stage2-bootstrap-e2e.sh
+```
+
+Suite не выводит пароль, проверяет encoded Argon2id hash, pre-auth CSRF, неверный пароль, session rotation/replay, logout, cookie flags, process arguments, container environment, logs и sanitized evidence.
+
 ## Groups и repository paths
 
 `forteriactl project create` принимает дополнительный `--namespace <full_path>` для создания project в group namespace. Browser/API используют `namespace_id`. Rename группы атомарно меняет logical `full_path` descendants и не перемещает Gitaly repository. Старые Git/Web URLs в этапе 2 не перенаправляются; после rename клиенты должны обновить remote URL. Empty immediate delete отличается от GitLab delayed deletion: groups с projects/subgroups не удаляются, включая сохранённые lifecycle tombstones.
