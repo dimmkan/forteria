@@ -119,7 +119,7 @@
       ref="deleteDialog"
       class="confirm-dialog"
       aria-labelledby="confirm-delete-title"
-      @cancel="closeDelete"
+      @cancel.prevent="closeDelete"
     >
       <h3 id="confirm-delete-title">
         Удалить {{ project.path_with_namespace }}?
@@ -162,7 +162,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { api, jsonBody, type Project } from "../api";
+import { api, APIError, jsonBody, type Project } from "../api";
 import BaseAlert from "./BaseAlert.vue";
 import BaseButton from "./BaseButton.vue";
 import BaseInput from "./BaseInput.vue";
@@ -297,9 +297,15 @@ function scheduleRecovery() {
     recoveryTimer = undefined;
     try {
       await store.load(props.project.path_with_namespace, true);
-    } catch {
-      store.clear();
-      await router.push({ name: "projects" });
+    } catch (cause) {
+      if (cause instanceof APIError && cause.status === 404) {
+        store.clear();
+        await router.push({ name: "projects" });
+      } else {
+        error.value =
+          "Delete recovery временно недоступен; повторная проверка продолжится.";
+        scheduleRecovery();
+      }
     }
   }, 3000);
 }
