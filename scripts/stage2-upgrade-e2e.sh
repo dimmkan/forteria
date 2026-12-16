@@ -3,9 +3,10 @@ set -eEuo pipefail
 export MSYS_NO_PATHCONV=1
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OLD_IMAGE="${FORTERIA_STAGE1_IMAGE:-forteria:0.2.0}"
-NEW_IMAGE="${FORTERIA_IMAGE:-forteria:0.3.0}"
+NEW_IMAGE="${FORTERIA_IMAGE:-forteria:0.4.0}"
 BASE_KIND="${FORTERIA_UPGRADE_BASE_KIND:-stage1}"
 EXPECTED_BASE_REVISION="${FORTERIA_UPGRADE_BASE_REVISION:-55a6b24aa239bc74e3430546bdb933aa4841aaad}"
+EXPECTED_MIGRATION_VERSION="${FORTERIA_EXPECTED_MIGRATION_VERSION:-000005}"
 PORT="${FORTERIA_PORT:-18087}"
 RUN_ID="${FORTERIA_E2E_RUN_ID:-$(date +%s)-$$}"
 NAME="forteria-stage2-upgrade-$RUN_ID"
@@ -21,7 +22,8 @@ TMP="$(mktemp -d "${TMPDIR:-/tmp}/forteria-upgrade.XXXXXXXX")"
 if pwd -W >/dev/null 2>&1; then TMP="$(cd "$TMP" && pwd -W)"; fi
 chmod 700 "$TMP"
 trap 'rm -rf "$TMP"' EXIT
-json_string() { sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" | head -n 1; }
+json_number() { python -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
+json_string() { python -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
 wait_ready() {
   local attempts=0
   until curl --disable --silent --fail "$BASE/health/ready" > "$TMP/ready.json"; do
@@ -43,6 +45,14 @@ create_pat() {
   PAT="$(json_string token < "$TMP/pat.json")"
   [[ "$PAT" == forteria_pat_* ]] || exit 1
 }
+browser_auth() {
+  local action="$1" user="$2" csrf
+  curl --disable --silent --fail -b "$TMP/$user.preauth.cookies" -c "$TMP/$user.preauth.cookies" "$BASE/auth/csrf" > "$TMP/$user.preauth.json"
+  csrf="$(json_string csrf_token < "$TMP/$user.preauth.json")"
+  curl --disable --silent --show-error --fail -b "$TMP/$user.preauth.cookies" -c "$TMP/$user.cookies" \
+    -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
+    --data-binary "@$TMP/$user.$action.json" "$BASE/auth/$action" > "$TMP/$user.$action-response.json"
+}
 cat > "$TMP/askpass" <<'ASKPASS'
 #!/usr/bin/env bash
 case "$1" in *Username*) printf '%s\n' alice ;; *Password*) printf '%s\n' "$UPGRADE_PAT" ;; esac
@@ -62,13 +72,26 @@ fi
 docker run -d --name "$NAME" --publish "127.0.0.1:$PORT:8080" --volume "$CONFIG:/etc/forteria" --volume "$DATA:/var/lib/forteria" --stop-timeout 45 "${BASE_ENV[@]}" "$OLD_IMAGE" > "$TMP/container-id"
 wait_ready
 if [[ "$BASE_KIND" == stage2 ]]; then
-  python -c 'import json,secrets,sys; password=secrets.token_urlsafe(24); json.dump({"username":"alice","email":"alice@example.invalid","name":"Alice","password":password},open(sys.argv[1],"w")); json.dump({"login":"alice","password":password,"next":"/groups"},open(sys.argv[2],"w"))' "$TMP/register.json" "$TMP/login.json"
-  chmod 600 "$TMP/register.json" "$TMP/login.json"
-  [[ "$(curl --disable --silent --output "$TMP/register-response.json" --write-out '%{http_code}' -H 'Content-Type: application/json' --data-binary "@$TMP/register.json" "$BASE/auth/register")" == 201 ]]
-  [[ "$(curl --disable --silent -c "$TMP/alice.cookies" --output "$TMP/login-response.json" --write-out '%{http_code}' -H 'Content-Type: application/json' --data-binary "@$TMP/login.json" "$BASE/auth/login")" == 200 ]]
+  STAGE2_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+  python -c 'import json,sys; password=sys.argv[3]; json.dump({"username":"alice","email":"alice@example.invalid","name":"Alice","password":password},open(sys.argv[1],"w")); json.dump({"login":"alice","password":password,"next":"/groups"},open(sys.argv[2],"w"))' "$TMP/alice.register.json" "$TMP/alice.login.json" "$STAGE2_PASSWORD"
+  python -c 'import json,sys; password=sys.argv[3]; json.dump({"username":"bob","email":"bob@example.invalid","name":"Bob","password":password},open(sys.argv[1],"w")); json.dump({"login":"bob","password":password,"next":"/groups"},open(sys.argv[2],"w"))' "$TMP/bob.register.json" "$TMP/bob.login.json" "$STAGE2_PASSWORD"
+  chmod 600 "$TMP"/*.json
+  browser_auth register alice
+  browser_auth login alice
+  browser_auth register bob
+  browser_auth login bob
+  ALICE_CSRF="$(json_string csrf_token < "$TMP/alice.login-response.json")"
+  curl --disable --silent --show-error --fail -b "$TMP/alice.cookies" -H "X-CSRF-Token: $ALICE_CSRF" \
+    -H 'Content-Type: application/json' --data '{"name":"Upgrade group","path":"upgrade-group","visibility":"private"}' \
+    "$BASE/api/v4/groups" > "$TMP/upgrade-group.json"
+  UPGRADE_GROUP_ID="$(json_number id < "$TMP/upgrade-group.json")"
+  BOB_ID="$(json_number id < "$TMP/bob.register-response.json")"
+  curl --disable --silent --show-error --fail -b "$TMP/alice.cookies" -H "X-CSRF-Token: $ALICE_CSRF" \
+    -H 'Content-Type: application/json' --data '{"user_id":'$BOB_ID',"access_level":20}' \
+    "$BASE/api/v4/groups/$UPGRADE_GROUP_ID/members" > "$TMP/upgrade-member.json"
 fi
 docker exec "$NAME" forteriactl project create --owner alice --path upgrade --name Upgrade --visibility private > "$TMP/project.json"
-PROJECT_ID="$(sed -n 's/.*"id": \?\([0-9][0-9]*\).*/\1/p' "$TMP/project.json" | head -n 1)"
+PROJECT_ID="$(json_number id < "$TMP/project.json")"
 PROJECT_RELATIVE="$(json_string relative_path < "$TMP/project.json")"
 create_pat
 export UPGRADE_PAT="$PAT"
@@ -87,9 +110,15 @@ printf 'STEP=upgrade-to-stage2\n'
 run_image "$NEW_IMAGE" "$CONFIG" "$DATA"
 [[ "$(docker exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -tAc "SELECT count(*) FROM schema_migrations WHERE version LIKE '000003%'" )" == 1 ]]
 [[ "$(docker exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -tAc "SELECT count(*) FROM schema_migrations WHERE version LIKE '000004%'" )" == 1 ]]
+[[ "$(docker exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -tAc "SELECT count(*) FROM schema_migrations WHERE version LIKE '$EXPECTED_MIGRATION_VERSION%'" )" == 1 ]]
 [[ "$(docker exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -tAc "SELECT full_path FROM namespaces WHERE owner_id=1")" == alice ]]
 if [[ "$BASE_KIND" == stage2 ]]; then
   [[ "$(curl --disable --silent -b "$TMP/alice.cookies" --output "$TMP/upgraded-user.json" --write-out '%{http_code}' "$BASE/api/v4/user")" == 200 ]]
+  [[ "$(curl --disable --silent -b "$TMP/bob.cookies" --output "$TMP/upgraded-bob-user.json" --write-out '%{http_code}' "$BASE/api/v4/user")" == 200 ]]
+  [[ "$(curl --disable --silent -b "$TMP/bob.cookies" --output "$TMP/upgraded-group.json" --write-out '%{http_code}' "$BASE/api/v4/groups/$UPGRADE_GROUP_ID")" == 200 ]]
+  [[ "$(curl --disable --silent -b "$TMP/bob.cookies" --output "$TMP/upgraded-members.json" --write-out '%{http_code}' "$BASE/api/v4/groups/$UPGRADE_GROUP_ID/members")" == 200 ]]
+  grep -q '"username":"bob"' "$TMP/upgraded-members.json"
+  printf 'UPGRADE_STAGE2_GROUP_MEMBERSHIP=PASS\n'
   [[ "$(curl --disable --silent -b "$TMP/alice.cookies" -c "$TMP/alice.cookies" --output "$TMP/upgraded-csrf.json" --write-out '%{http_code}' "$BASE/auth/csrf")" == 200 ]]
   UPGRADED_CSRF="$(json_string csrf_token < "$TMP/upgraded-csrf.json")"
   [[ "$(curl --disable --silent -b "$TMP/alice.cookies" -H "X-CSRF-Token: $UPGRADED_CSRF" -H 'Content-Type: application/json' --data '{"name":"Upgraded","path":"upgraded-browser","visibility":"private"}' --output "$TMP/upgraded-group.json" --write-out '%{http_code}' "$BASE/api/v4/groups")" == 201 ]]
