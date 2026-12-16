@@ -539,6 +539,10 @@ func TestLifecycleIntegrationInFlightRPCCancellation(t *testing.T) {
 			case <-time.After(10 * time.Second):
 				t.Fatal("operation did not reach server-side RPC barrier")
 			}
+			started, err := os.ReadFile(startedPath)
+			if err != nil || string(started) != test.method+" "+project.RelativePath {
+				t.Fatalf("unexpected in-flight RPC marker: %q, err=%v", started, err)
+			}
 			lockPIDs, err := lifecycleAdvisoryLockPIDs(context.Background(), observer, project.ID)
 			if err != nil {
 				t.Fatal(err)
@@ -614,6 +618,17 @@ func TestLifecycleIntegrationInFlightRPCCancellation(t *testing.T) {
 			if got := environment.repositoryExists(t, current); got != test.repoPresent {
 				t.Fatalf("repository exists after reconcile = %v, want %v", got, test.repoPresent)
 			}
+			lockPIDs, err = lifecycleAdvisoryLockPIDs(context.Background(), observer, project.ID)
+			if err != nil || len(lockPIDs) != 0 {
+				t.Fatalf("advisory locks remain after reconcile: %v, err=%v", lockPIDs, err)
+			}
+			if err := environment.lifecycle().Reconcile(context.Background()); err != nil {
+				t.Fatalf("repeated reconcile after cancellation: %v", err)
+			}
+			if repeated := environment.currentProject(t, project.ID); repeated.RepositoryState != current.RepositoryState ||
+				repeated.OperationID != current.OperationID || repeated.RelativePath != current.RelativePath {
+				t.Fatalf("repeated reconcile changed terminal metadata: before=%+v after=%+v", current, repeated)
+			}
 			test.finalize(t, environment, environment.lifecycle(), current)
 			current = environment.currentProject(t, project.ID)
 			if current.RepositoryState != "deleted" || current.RelativePath != project.RelativePath || current.StorageName != project.StorageName {
@@ -627,6 +642,13 @@ func TestLifecycleIntegrationInFlightRPCCancellation(t *testing.T) {
 			}
 			if tombstone := environment.currentProject(t, project.ID); tombstone.RepositoryState != "deleted" || tombstone.RelativePath != project.RelativePath {
 				t.Fatalf("create reused tombstone identity: %+v", tombstone)
+			}
+			if err := environment.lifecycle().Reconcile(context.Background()); err != nil {
+				t.Fatalf("terminal recovery reconciliation: %v", err)
+			}
+			lockPIDs, err = lifecycleAdvisoryLockPIDs(context.Background(), observer, project.ID)
+			if err != nil || len(lockPIDs) != 0 {
+				t.Fatalf("advisory locks remain after terminal recovery: %v, err=%v", lockPIDs, err)
 			}
 		})
 	}

@@ -68,6 +68,16 @@ docker exec forteria-stage1 forteriactl repositories reconcile
 
 Create сначала проверяет `RepositoryExists`. Delete выполняется только с delete operation metadata; `RepositoryExists`/`RemoveRepository` подтверждают фактический результат. Timeout/cancellation оставляет операцию для retry. Нет общей ACID-транзакции PostgreSQL/Gitaly.
 
+### Real-service lifecycle и in-flight cancellation
+
+```bash
+FORTERIA_IMAGE=forteria:0.3.0-review-fixes ./scripts/stage2-lifecycle-e2e.sh
+```
+
+Runner создаёт отдельные fresh container/volumes, скачивает Gitaly source по commit `4db0741a3c6c58a8fd81b94d8f503529a403f9e4`, добавляет test-only control barrier к `CreateRepository`/`RemoveRepository` и собирает instrumented binary с official auxiliary binaries. Затем выполняется `go test -count=1 -v ./internal/repositories` против реальных PostgreSQL и Gitaly. Production image этот instrumentation не содержит, network control endpoint не создаётся.
+
+Test process получает `FORTERIA_TEST_DATABASE_URL`, `FORTERIA_TEST_GITALY_SOCKET`, `FORTERIA_TEST_GITALY_TOKEN_FILE`, `FORTERIA_TEST_GITALY_CONTROL_DIR=/control` и `FORTERIA_TEST_GITALY_LOG=/control/gitaly.log`. Файл `control/block` содержит immutable relative path блокируемого RPC; `control/started` подтверждает in-flight entry. После context cancellation runner проверяет `grpc.code=Canceled` в логе реального Gitaly, recoverable lifecycle, advisory locks, repeated reconcile и tombstone metadata. Логи сохраняются в `.cache/stage2-lifecycle-<run>/`; containers/volumes остаются для независимой проверки.
+
 ## Stage 1 Git E2E
 
 Основной сценарий использует реальные PostgreSQL, Gitaly, Workhorse, NGINX и системный Git на host, порт `18080`, новые container и named volumes. Существующие volumes не удаляются.
