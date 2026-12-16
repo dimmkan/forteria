@@ -284,7 +284,7 @@ docker run --rm --add-host host.docker.internal:host-gateway \
   --entrypoint sh "$IMAGE" /encoded-fixture.sh > "$TMP/encoded-fixture.log" 2>&1
 git -C "$TMP/repository" fetch origin main > "$TMP/fetch-encoded.log" 2>&1
 MAIN_SHA="$(git -C "$TMP/repository" rev-parse origin/main)"
-git_as owner "$OWNER_PAT" -C "$TMP/repository" push origin "$MAIN_SHA:refs/review2-hidden/secret" "$MAIN_SHA:refs/stash" > "$TMP/push-custom-refs.log" 2>&1
+git_as owner "$OWNER_PAT" -C "$TMP/repository" push origin "$MAIN_SHA:refs/review2-hidden/secret" > "$TMP/push-custom-refs.log" 2>&1
 refspecs=()
 for index in $(seq -w 1 105); do refspecs+=("$MAIN_SHA:refs/heads/review/page-$index"); done
 git_as owner "$OWNER_PAT" -C "$TMP/repository" push origin "${refspecs[@]}" > "$TMP/push-paginated-refs.log" 2>&1
