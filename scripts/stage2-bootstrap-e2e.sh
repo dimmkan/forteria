@@ -2,6 +2,8 @@
 set -eEuo pipefail
 export MSYS_NO_PATHCONV=1
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_NATIVE="$ROOT"
+if pwd -W >/dev/null 2>&1; then ROOT_NATIVE="$(cd "$ROOT" && pwd -W)"; fi
 IMAGE="${FORTERIA_IMAGE:?set FORTERIA_IMAGE to the reviewed image}"
 PORT="${FORTERIA_PORT:-18088}"
 RUN_ID="${FORTERIA_E2E_RUN_ID:-$(date +%s)-$$}"
@@ -83,7 +85,7 @@ python -c 'import json,secrets,sys; password=secrets.token_urlsafe(24); open(sys
 chmod 600 "$TMP/password" "$TMP/login-payload.json" "$TMP/browser-credentials.json"
 printf '%s\n' "$(cat "$TMP/password")" >> "$PATTERNS"
 docker exec -i "$NAME" forteriactl user create --username bootstrap --password-stdin < "$TMP/password" > "$TMP/user.json"
-[[ "$(psql -Atc "SELECT password_hash IS NOT NULL AND password_hash ~ '^\\$argon2id\\$v=19\\$m=65536,t=3,p=2\\$[A-Za-z0-9+/=]+\\$[A-Za-z0-9+/=]+$' FROM users WHERE username='bootstrap'")" == t ]]
+[[ "$(psql -Atc "SELECT password_hash IS NOT NULL AND starts_with(password_hash, '\$argon2id\$v=19\$m=65536,t=3,p=2\$') AND array_length(string_to_array(password_hash, '\$'), 1)=6 AND length(split_part(password_hash, '\$', 5))=22 AND length(split_part(password_hash, '\$', 6))=43 AND split_part(password_hash, '\$', 5) ~ '^[A-Za-z0-9+/=]+$' AND split_part(password_hash, '\$', 6) ~ '^[A-Za-z0-9+/=]+$' FROM users WHERE username='bootstrap'")" == t ]]
 printf 'cli_password_stdin=PASS\nargon2id_full_hash=PASS\n' >> "$EVIDENCE/result.txt"
 
 CURRENT_STEP=http-login-negative-and-rotation
@@ -124,7 +126,10 @@ printf 'header = "Cookie: forteria_session=%s"\nheader = "X-CSRF-Token: %s"\n' "
 printf 'logout_without_csrf=403\nlogout=204\nrevoked_session=401\n' >> "$EVIDENCE/result.txt"
 
 CURRENT_STEP=browser-ui
-node "$ROOT/scripts/testdata/bootstrap-browser.mjs" "$BASE" "$TMP/browser-credentials.json" "$EVIDENCE/browser"
+mkdir -p "$EVIDENCE/browser"
+BROWSER_EVIDENCE="$EVIDENCE/browser"
+if pwd -W >/dev/null 2>&1; then BROWSER_EVIDENCE="$(cd "$BROWSER_EVIDENCE" && pwd -W)"; fi
+node "$ROOT_NATIVE/scripts/testdata/bootstrap-browser.mjs" "$BASE" "$TMP/browser-credentials.json" "$BROWSER_EVIDENCE"
 printf 'browser_login_logout=PASS\n' >> "$EVIDENCE/result.txt"
 
 CURRENT_STEP=secret-and-process-scan

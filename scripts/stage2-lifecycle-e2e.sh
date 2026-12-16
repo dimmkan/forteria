@@ -2,6 +2,8 @@
 set -eEuo pipefail
 export MSYS_NO_PATHCONV=1
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_NATIVE="$ROOT"
+if pwd -W >/dev/null 2>&1; then ROOT_NATIVE="$(cd "$ROOT" && pwd -W)"; fi
 IMAGE="${FORTERIA_IMAGE:?set FORTERIA_IMAGE to the reviewed image}"
 RUN_ID="${FORTERIA_E2E_RUN_ID:-$(date +%s)-$$}"
 NAME="forteria-stage2-lifecycle-$RUN_ID"
@@ -54,12 +56,12 @@ printf 'STEP=build-test-only-instrumented-gitaly\n'
 curl --fail --location --silent --show-error \
   "https://gitlab.com/api/v4/projects/gitlab-org%2Fgitaly/repository/archive.tar.gz?sha=$GITALY_COMMIT" \
   --output "$TMP/gitaly.tar.gz"
-tar -xzf "$TMP/gitaly.tar.gz" --strip-components=1 -C "$TMP/source"
-python "$ROOT/scripts/testdata/gitaly-control/patch.py" "$TMP/source"
+tar --force-local -xzf "$TMP/gitaly.tar.gz" --strip-components=1 -C "$TMP/source"
+python "$ROOT_NATIVE/scripts/testdata/gitaly-control/patch.py" "$TMP/source"
 AUX_DIR="$(docker exec "$NAME" sh -c 'find /var/lib/forteria/run/gitaly -name gitaly-hooks -printf "%h\n" | head -n 1')"
 [[ -n "$AUX_DIR" ]]
 mkdir -p "$TMP/source/_build/bin"
-docker cp "$NAME:$AUX_DIR/." "$TMP/source/_build/bin/"
+docker exec "$NAME" tar -chf - -C "$AUX_DIR" . | tar --force-local -xf - -C "$TMP/source/_build/bin"
 docker run --rm --name "$NAME-build" \
   --volume "$(docker_path "$TMP/source"):/src" --volume "$(docker_path "$TMP/instrumented"):/out" \
   --volume forteria-gitaly-go-mod-cache:/go/pkg/mod --volume forteria-gitaly-go-build-cache:/root/.cache/go-build \
@@ -72,6 +74,7 @@ docker exec "$NAME" chmod 0755 /usr/local/bin/forteria-test-gitaly
 docker exec --detach --env FORTERIA_TEST_GITALY_CONTROL_DIR=/control "$NAME" \
   sh -c 'rm -f /var/lib/forteria/run/gitaly.socket; exec s6-setuidgid git /usr/local/bin/forteria-test-gitaly serve /etc/forteria/gitaly.toml >> /control/gitaly.log 2>&1'
 wait_ready
+docker exec "$NAME" s6-svc -d /run/service/forteria-server
 
 printf 'STEP=all-lifecycle-integration-tests\n'
 docker run --name "$NAME-tests" --volumes-from "$NAME" \
