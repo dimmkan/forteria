@@ -84,8 +84,13 @@ call() {
 }
 
 issue_pre_auth() {
-  local key="$1" status token credential
-  status="$(curl --disable --silent --show-error -b "$TMP/$key.cookies" -c "$TMP/$key.cookies" \
+  local key="$1" status token credential previous=""
+  if [[ -f "$TMP/$key.cookies" ]]; then
+    previous="$(awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/$key.cookies" | tail -n 1)"
+  fi
+  local args=(--disable --silent --show-error -c "$TMP/$key.cookies")
+  if [[ -n "$previous" ]]; then args+=(-H "Cookie: forteria_pre_auth_session=$previous"); fi
+  status="$(curl "${args[@]}" \
     --dump-header "$TMP/$key.preauth.headers" --output "$TMP/$key.preauth.json" --write-out '%{http_code}' "$BASE/auth/csrf")"
   [[ "$status" == 200 ]] || fail "pre-auth CSRF issue for $key returned $status"
   grep -Eiq '^Cache-Control: no-store' "$TMP/$key.preauth.headers" || fail "pre-auth CSRF response is cacheable"
@@ -521,14 +526,18 @@ grep -Eiq 'Secure' "$TMP/prod-csrf.headers" || fail "production pre-auth cookie 
 PROD_CSRF="$(json_string csrf_token < "$TMP/prod-csrf.json")"
 printf '%s\n' "$PROD_CSRF" >> "$PATTERNS"
 awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/prod-register.cookies" | tail -n 1 >> "$PATTERNS"
-curl --disable --silent --fail -b "$TMP/prod-register.cookies" -c "$TMP/prod-register.cookies" --dump-header "$TMP/prod-register.headers" \
-  -H "X-CSRF-Token: $PROD_CSRF" -H 'Content-Type: application/json' --data-binary "@$TMP/prod-register-payload.json" "$PROD_BASE/auth/register" > "$TMP/prod-register.json"
+PROD_PREAUTH="$(awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/prod-register.cookies" | tail -n 1)"
+printf 'header = "Cookie: forteria_pre_auth_session=%s"\nheader = "X-CSRF-Token: %s"\n' "$PROD_PREAUTH" "$PROD_CSRF" |
+  curl --disable --silent --show-error --fail --config - -c "$TMP/prod-register.cookies" --dump-header "$TMP/prod-register.headers" \
+    -H 'Content-Type: application/json' --data-binary "@$TMP/prod-register-payload.json" "$PROD_BASE/auth/register" > "$TMP/prod-register.json"
 curl --disable --silent --fail -c "$TMP/prod-login.cookies" "$PROD_BASE/auth/csrf" > "$TMP/prod-login-csrf.json"
 PROD_LOGIN_CSRF="$(json_string csrf_token < "$TMP/prod-login-csrf.json")"
 printf '%s\n' "$PROD_LOGIN_CSRF" >> "$PATTERNS"
 awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/prod-login.cookies" | tail -n 1 >> "$PATTERNS"
-curl --disable --silent --fail -b "$TMP/prod-login.cookies" -c "$TMP/prod-login.cookies" --dump-header "$TMP/prod-login.headers" --output "$TMP/prod-login.json" \
-  -H "X-CSRF-Token: $PROD_LOGIN_CSRF" -H 'Content-Type: application/json' --data-binary "@$TMP/prod-login-payload.json" "$PROD_BASE/auth/login"
+PROD_LOGIN_PREAUTH="$(awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/prod-login.cookies" | tail -n 1)"
+printf 'header = "Cookie: forteria_pre_auth_session=%s"\nheader = "X-CSRF-Token: %s"\n' "$PROD_LOGIN_PREAUTH" "$PROD_LOGIN_CSRF" |
+  curl --disable --silent --show-error --fail --config - -c "$TMP/prod-login.cookies" --dump-header "$TMP/prod-login.headers" --output "$TMP/prod-login.json" \
+    -H 'Content-Type: application/json' --data-binary "@$TMP/prod-login-payload.json" "$PROD_BASE/auth/login"
 grep -Eiq 'Secure' "$TMP/prod-register.headers" || fail "production registration session cookie lacks Secure"
 grep -Eiq 'Secure' "$TMP/prod-login.headers" || fail "production cookie lacks Secure"
 "${DOCKER[@]}" stop --time 45 "$PROD_NAME" >/dev/null
