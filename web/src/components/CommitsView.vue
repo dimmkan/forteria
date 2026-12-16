@@ -58,7 +58,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import { apiPage, type Commit, type Project } from "../api";
 import BaseAlert from "./BaseAlert.vue";
@@ -76,13 +76,18 @@ const loading = ref(true);
 const error = ref("");
 const page = ref(1);
 const perPage = 10;
+const apiRef = computed(() => {
+  if (props.refType === "heads") return `refs/heads/${props.refName}`;
+  if (props.refType === "tags") return `refs/tags/${props.refName}`;
+  return props.refName;
+});
 
 async function load() {
   loading.value = true;
   error.value = "";
   try {
     const query = new URLSearchParams({
-      ref_name: props.refName,
+      ref_name: apiRef.value,
       page: String(page.value),
       per_page: String(perPage),
     });

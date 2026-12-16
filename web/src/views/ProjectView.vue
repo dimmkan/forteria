@@ -99,6 +99,7 @@
         :ref-name="resolved.ref"
         :ref-type="resolved.type"
         :path="resolved.path"
+        :has-refs="store.branches.length + store.tags.length > 0"
       />
       <CommitsView
         v-else-if="parsed.action === 'commits'"

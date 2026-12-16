@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -eEuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_NATIVE="$ROOT"
+if pwd -W >/dev/null 2>&1; then ROOT_NATIVE="$(cd "$ROOT" && pwd -W)"; fi
 IMAGE="${FORTERIA_IMAGE:-forteria:0.4.0}"
 PORT="${FORTERIA_PORT:-18090}"
 RUN_ID="${FORTERIA_E2E_RUN_ID:-$(date +%s)-$$}"
@@ -206,10 +208,8 @@ Safe **Markdown** and [nested document](docs/nested/file.txt).
 ![SVG is not inline](vector.svg)
 README
 printf 'Escaped <script>window.__stage3Xss=true</script> and <b>text</b>\n' > "$TMP/repository/docs/nested/file.txt"
-printf 'Unicode <script>alert(1)</script> 100%% # ?\n' > "$TMP/repository/unicode/файл #? 100%.txt"
 printf '<script>window.__stage3Xss=true</script>\n' > "$TMP/repository/xss.html"
 printf '<svg xmlns="http://www.w3.org/2000/svg"><script>window.__stage3Xss=true</script></svg>\n' > "$TMP/repository/vector.svg"
-printf '<img src=x onerror=alert(1)>\n' > "$TMP/repository/<img onerror=alert(1)>.txt"
 python -c 'from pathlib import Path; import sys; Path(sys.argv[1]).write_bytes(bytes(range(256))*4); Path(sys.argv[2]).write_bytes(bytes((i*31)%256 for i in range(1100000)))' \
   "$TMP/repository/binary.dat" "$TMP/repository/large.bin"
 git -C "$TMP/repository" add .
@@ -219,20 +219,48 @@ for index in $(seq 1 25); do
   git -C "$TMP/repository" add "history/commit-$index.txt"
   git -C "$TMP/repository" commit -m "History $index" > "$TMP/history-$index.log"
 done
-MAIN_SHA="$(git -C "$TMP/repository" rev-parse HEAD)"
-git -C "$TMP/repository" tag same/name
-git -C "$TMP/repository" tag release/v1
-git -C "$TMP/repository" checkout -b same/name
-printf 'branch marker\n' > "$TMP/repository/branch-marker.txt"
-git -C "$TMP/repository" add branch-marker.txt
-git -C "$TMP/repository" commit -m 'Same name branch marker' > "$TMP/branch-commit.log"
-git_as owner "$OWNER_PAT" -C "$TMP/repository" push origin refs/heads/same/name > "$TMP/push-same.log" 2>&1
-git -C "$TMP/repository" checkout main
-git -C "$TMP/repository" checkout -b feature/nested
-git_as owner "$OWNER_PAT" -C "$TMP/repository" push origin feature/nested > "$TMP/push-feature.log" 2>&1
-git -C "$TMP/repository" checkout main
-git_as owner "$OWNER_PAT" -C "$TMP/repository" push -u origin main > "$TMP/push-main.log" 2>&1
-git_as owner "$OWNER_PAT" -C "$TMP/repository" push origin refs/tags/same/name refs/tags/release/v1 > "$TMP/push-tags.log" 2>&1
+git_as owner "$OWNER_PAT" -C "$TMP/repository" push -u origin main > "$TMP/push-main-initial.log" 2>&1
+cat > "$TMP/encoded-fixture.sh" <<'LINUX_FIXTURE'
+#!/bin/sh
+set -eu
+cat > /tmp/askpass <<'ASKPASS'
+#!/bin/sh
+case "$1" in
+  *Username*) printf '%s\n' "$FORTERIA_GIT_USERNAME" ;;
+  *Password*) printf '%s\n' "$FORTERIA_TEST_PAT" ;;
+  *) exit 1 ;;
+esac
+ASKPASS
+chmod 700 /tmp/askpass
+export GIT_ASKPASS=/tmp/askpass GIT_TERMINAL_PROMPT=0
+git -c credential.helper= clone "$FIXTURE_URL" /tmp/repository
+cd /tmp/repository
+git config user.name Stage3
+git config user.email stage3@example.invalid
+mkdir -p unicode
+printf 'Unicode <script>alert(1)</script> 100%% # ?\n' > 'unicode/файл #? 100%.txt'
+printf '<img src=x onerror=alert(1)>\n' > '<img onerror=alert(1)>.txt'
+git add .
+git commit -m 'Encoded Unicode and special paths'
+git push origin main
+git tag same/name
+git tag release/v1
+git checkout -b same/name
+printf 'branch marker\n' > branch-marker.txt
+git add branch-marker.txt
+git commit -m 'Same name branch marker'
+git push origin refs/heads/same/name
+git checkout -b feature/nested origin/main
+git push origin refs/heads/feature/nested
+git push origin refs/tags/same/name refs/tags/release/v1
+LINUX_FIXTURE
+docker run --rm --add-host host.docker.internal:host-gateway \
+  --volume "$TMP/encoded-fixture.sh:/encoded-fixture.sh:ro" \
+  --env FIXTURE_URL="http://host.docker.internal:$PORT/stage3/team/repo.git" \
+  --env FORTERIA_GIT_USERNAME=owner --env FORTERIA_TEST_PAT="$OWNER_PAT" \
+  --entrypoint sh "$IMAGE" /encoded-fixture.sh > "$TMP/encoded-fixture.log" 2>&1
+git -C "$TMP/repository" fetch origin main > "$TMP/fetch-encoded.log" 2>&1
+MAIN_SHA="$(git -C "$TMP/repository" rev-parse origin/main)"
 pass "real repository with Unicode/XSS/binary/large/refs/pagination fixtures"
 
 step project-list-and-visibility-api
@@ -343,11 +371,11 @@ pass "delete lifecycle, idempotency, repository removal and tombstone semantics"
 step browser-fixture
 mkdir -p "$ROOT/.cache/stage3-browser"
 python -c 'import json,sys; json.dump({"project_id":int(sys.argv[1]),"project_path":"stage3/team/repo-renamed","empty_path":"stage3/team/empty","private_path":"private-stage3/private-repo","internal_path":"internal-stage3/internal-repo","main_sha":sys.argv[2],"large_size":1100000,"owner":"owner","maintainer":"maintainer"},open(sys.argv[3],"w"))' \
-  "$PROJECT_ID" "$MAIN_SHA" "$ROOT/.cache/stage3-browser/fixture.json"
+  "$PROJECT_ID" "$MAIN_SHA" "$ROOT_NATIVE/.cache/stage3-browser/fixture.json"
 chmod 600 "$ROOT/.cache/stage3-browser/fixture.json"
-FORTERIA_BASE_URL="$BASE" FORTERIA_STAGE3_FIXTURE="$ROOT/.cache/stage3-browser/fixture.json" \
+FORTERIA_BASE_URL="$BASE" FORTERIA_STAGE3_FIXTURE="$ROOT_NATIVE/.cache/stage3-browser/fixture.json" \
   STAGE3_OWNER_PASSWORD="$TEST_PASSWORD" STAGE3_MAINTAINER_PASSWORD="$TEST_PASSWORD" \
-  npm --prefix "$ROOT/web" run test:browser -- --config=playwright.stage3.config.ts
+  npm --prefix "$ROOT_NATIVE/web" run test:browser -- --config=playwright.stage3.config.ts
 pass "production Chromium repository/settings tests and screenshots"
 
 step persistence-and-secret-scan

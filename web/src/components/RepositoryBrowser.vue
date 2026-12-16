@@ -182,6 +182,7 @@ const props = defineProps<{
   refName: string;
   refType: string;
   path: string;
+  hasRefs: boolean;
 }>();
 
 const entries = ref<TreeEntry[]>([]);
@@ -197,14 +198,20 @@ const nextPageToken = ref("");
 const pathParts = computed(() => props.path.split("/").filter(Boolean));
 const previewLines = computed(() => (preview.value?.content ?? "").split("\n"));
 const rawURL = computed(() =>
-  repositoryFileURL(props.project.id, props.path, props.refName, "raw"),
+  repositoryFileURL(props.project.id, props.path, apiRef.value, "raw"),
 );
+const apiRef = computed(() => {
+  if (props.refType === "heads") return `refs/heads/${props.refName}`;
+  if (props.refType === "tags") return `refs/tags/${props.refName}`;
+  return props.refName;
+});
 const emptyRepository = computed(
   () =>
+    !props.hasRefs &&
     props.action !== "blob" &&
     !props.path &&
-    !entries.value.length &&
-    !lastCommit.value,
+    (props.action === "overview" ||
+      props.refName === props.project.default_branch),
 );
 
 async function load() {
@@ -217,13 +224,17 @@ async function load() {
   readmeError.value = "";
   lastCommit.value = null;
   nextPageToken.value = "";
+  if (emptyRepository.value) {
+    loading.value = false;
+    return;
+  }
   try {
     if (props.action === "blob") {
       preview.value = await api<BlobPreview>(
         repositoryFileURL(
           props.project.id,
           props.path,
-          props.refName,
+          apiRef.value,
           "metadata",
         ),
       );
@@ -246,7 +257,7 @@ async function load() {
 async function loadTree(append: boolean) {
   if (append) loadingMore.value = true;
   const query = new URLSearchParams({
-    ref: props.refName,
+    ref: apiRef.value,
     path: props.path,
     per_page: "100",
   });
@@ -276,7 +287,7 @@ async function loadREADME() {
       repositoryFileURL(
         props.project.id,
         candidate.path,
-        props.refName,
+        apiRef.value,
         "metadata",
       ),
     );
@@ -293,7 +304,7 @@ async function loadREADME() {
 }
 
 async function loadLastCommit() {
-  const query = new URLSearchParams({ ref_name: props.refName, per_page: "1" });
+  const query = new URLSearchParams({ ref_name: apiRef.value, per_page: "1" });
   const result = await apiPage<Commit>(
     `/api/v4/projects/${props.project.id}/repository/commits?${query}`,
   );

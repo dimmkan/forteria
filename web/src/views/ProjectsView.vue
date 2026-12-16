@@ -117,6 +117,7 @@ async function load() {
   loading.value = true;
   error.value = "";
   const requestedPage = Math.max(1, Number(route.query.page) || 1);
+  searchInput.value = activeSearch.value;
   const query = new URLSearchParams({
     page: String(requestedPage),
     per_page: "10",
@@ -128,7 +129,6 @@ async function load() {
     total.value = result.total;
     totalPages.value = Math.max(1, result.totalPages);
     page.value = requestedPage;
-    searchInput.value = activeSearch.value;
   } catch (cause) {
     error.value =
       cause instanceof Error ? cause.message : "Не удалось загрузить проекты";

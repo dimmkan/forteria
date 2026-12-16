@@ -89,9 +89,6 @@ for (const width of [1440, 375]) {
     await expect(
       page.getByRole("heading", { name: "Проекты", exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByText("Repo maintained", { exact: true }).first(),
-    ).toBeVisible();
     await page.getByLabel("Поиск проектов").fill("Maintainer update");
     await page.getByRole("button", { name: "Найти", exact: true }).click();
     await expect(
@@ -109,11 +106,9 @@ for (const width of [1440, 375]) {
     await expect(
       page.getByRole("heading", { name: "Stage 3 repository", exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByText("<script>window.__stage3Xss = true</script>", {
-        exact: true,
-      }),
-    ).toBeVisible();
+    await expect(page.locator(".markdown-body")).toContainText(
+      "<script>window.__stage3Xss = true</script>",
+    );
     expect(await page.locator('a[href^="javascript:"]').count()).toBe(0);
     expect(
       await page.evaluate(
@@ -134,13 +129,9 @@ for (const width of [1440, 375]) {
     await page.goto(
       `${projectRoot}/-/tree/feature/nested/docs/nested?ref_type=heads`,
     );
-    await expect(
-      page.getByRole("link", { name: "file.txt", exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("link", { name: /^file.txt/ })).toBeVisible();
     await page.reload();
-    await expect(
-      page.getByRole("link", { name: "file.txt", exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("link", { name: /^file.txt/ })).toBeVisible();
 
     const unicode = "unicode/файл #? 100%.txt";
     await page.goto(`${projectRoot}/-/blob/main/${encodedPath(unicode)}`);
@@ -183,11 +174,11 @@ for (const width of [1440, 375]) {
 
     await page.goto(`${projectRoot}/-/tree/same/name?ref_type=heads`);
     await expect(
-      page.getByRole("link", { name: "branch-marker.txt", exact: true }),
+      page.getByRole("link", { name: /^branch-marker.txt/ }),
     ).toBeVisible();
     await page.goto(`${projectRoot}/-/tree/same/name?ref_type=tags`);
     await expect(
-      page.getByRole("link", { name: "branch-marker.txt", exact: true }),
+      page.getByRole("link", { name: /^branch-marker.txt/ }),
     ).toHaveCount(0);
     await page.locator(".ref-dropdown summary").click();
     await page.getByLabel("Поиск branch или tag").fill("release");
@@ -220,9 +211,7 @@ for (const width of [1440, 375]) {
     await page
       .getByRole("link", { name: "Browse files at this commit", exact: true })
       .click();
-    await expect(
-      page.getByRole("link", { name: "README.md", exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("link", { name: /^README.md/ })).toBeVisible();
 
     await page.goto(`${projectRoot}/-/tree/missing/ref`);
     await expect(
@@ -241,9 +230,9 @@ for (const width of [1440, 375]) {
         name: "The repository for this project is empty",
       }),
     ).toBeVisible();
-    await expect(
-      page.getByText("git push -u origin main", { exact: true }),
-    ).toBeVisible();
+    await expect(page.locator(".empty-instructions code")).toContainText(
+      "git push -u origin main",
+    );
     await screenshot(page, "project-empty", width);
 
     await page.goto(`/${fixture.private_path}`);

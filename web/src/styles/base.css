@@ -1138,3 +1138,9 @@ a.content-row:hover {
     gap: var(--gl-spacing-scale-1);
   }
 }
+
+@media (max-width: 575px) {
+  .top-navigation a[href="/projects/new"] {
+    display: none;
+  }
+}
