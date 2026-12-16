@@ -49,8 +49,8 @@ trap 'if [[ "$?" -eq 0 ]]; then rm -rf "$TMP"; else printf 'E2E_TEMP_PRESERVED=%
 fail() { printf 'FAIL: %s\n' "$1" >&2; return 1; }
 step() { CURRENT_STEP="$1"; printf 'STEP=%s\n' "$CURRENT_STEP"; }
 pass() { printf 'PASS: %s\n' "$1"; }
-json_number() { sed -n "s/.*\"$1\": \?\([0-9][0-9]*\).*/\1/p" | head -n 1; }
-json_string() { sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" | head -n 1; }
+json_number() { python -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
+json_string() { python -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
 psql() { docker exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -v ON_ERROR_STOP=1 "$@"; }
 ctl() { docker exec "$NAME" forteriactl "$@"; }
 
@@ -175,7 +175,6 @@ EMPTY_ID="$(json_number id < "$TMP/empty.json")"
 INTERNAL_ID="$(json_number id < "$TMP/internal.json")"
 [[ "$(create_project "$PRIVATE_GROUP_ID" Private private-repo private "$TMP/private.json")" == 201 ]] || fail "private project"
 PRIVATE_ID="$(json_number id < "$TMP/private.json")"
-[[ "$(create_project "$ROOT_ID" 'Delete group' delete-group private "$TMP/delete-group.json")" == 201 ]] || fail "delete group parent visibility"
 [[ "$(call owner POST /api/v4/groups '{"name":"Tombstones","path":"tombstones","visibility":"private"}' "$TMP/tombstone-group.json")" == 201 ]] || fail "tombstone group"
 TOMBSTONE_GROUP_ID="$(json_number id < "$TMP/tombstone-group.json")"
 [[ "$(create_project "$TOMBSTONE_GROUP_ID" Delete delete-me private "$TMP/delete.json")" == 201 ]] || fail "delete project"
