@@ -143,14 +143,15 @@ pass "production image fresh install and readiness"
 step startup-external-url-validation
 expect_invalid_config() {
   local name="$1" external="$2" expected="$3" status output
-  set +e
-  output="$(docker run --rm --entrypoint forteria-server \
+  if output="$(docker run --rm --entrypoint forteria-server \
     --env FORTERIA_DATABASE_URL='postgres://forteria@localhost/forteria?sslmode=disable' \
     --env FORTERIA_GITALY_SOCKET=/run/gitaly.socket --env FORTERIA_GITALY_TOKEN_FILE=/run/token \
     --env FORTERIA_WORKHORSE_HEALTH_SOCKET=/run/workhorse.socket --env FORTERIA_WORKHORSE_SECRET_FILE=/run/workhorse.secret \
-    --env FORTERIA_SHELL_SECRET_FILE=/run/shell.secret --env FORTERIA_EXTERNAL_URL="$external" "$IMAGE" 2>&1)"
-  status=$?
-  set -e
+    --env FORTERIA_SHELL_SECRET_FILE=/run/shell.secret --env FORTERIA_EXTERNAL_URL="$external" "$IMAGE" 2>&1)"; then
+    status=0
+  else
+    status=$?
+  fi
   printf '%s\n' "$output" > "$TMP/config-$name.log"
   [[ "$status" -ne 0 && "$output" == *"$expected"* ]] || fail "invalid external URL config $name"
 }
@@ -283,7 +284,7 @@ docker run --rm --add-host host.docker.internal:host-gateway \
   --entrypoint sh "$IMAGE" /encoded-fixture.sh > "$TMP/encoded-fixture.log" 2>&1
 git -C "$TMP/repository" fetch origin main > "$TMP/fetch-encoded.log" 2>&1
 MAIN_SHA="$(git -C "$TMP/repository" rev-parse origin/main)"
-git_as owner "$OWNER_PAT" -C "$TMP/repository" push origin "$MAIN_SHA:refs/review2-hidden/secret" "$MAIN_SHA:stash" > "$TMP/push-custom-refs.log" 2>&1
+git_as owner "$OWNER_PAT" -C "$TMP/repository" push origin "$MAIN_SHA:refs/review2-hidden/secret" "$MAIN_SHA:refs/stash" > "$TMP/push-custom-refs.log" 2>&1
 refspecs=()
 for index in $(seq -w 1 105); do refspecs+=("$MAIN_SHA:refs/heads/review/page-$index"); done
 git_as owner "$OWNER_PAT" -C "$TMP/repository" push origin "${refspecs[@]}" > "$TMP/push-paginated-refs.log" 2>&1
@@ -344,7 +345,7 @@ pass "tree/ref/missing states, bounded preview and streaming raw byte identity"
 
 step revision-allowlist-security
 forbidden_refs=(
-  'refs/review2-hidden/secret' 'stash' 'refs/remotes/origin/hidden' 'refs/pull/1/head'
+  'refs/review2-hidden/secret' 'stash' 'refs/stash' 'refs/remotes/origin/hidden' 'refs/pull/1/head'
   'refs/merge-requests/1/head' 'refs/changes/1' 'refs/notes/hidden' 'refs/bisect/bad'
   'refs/worktree/private' 'HEAD~1' 'HEAD^' 'main^{commit}' 'main:README.md'
   'main@{1}' ':/Initial' '../secret' 'main..other' "${MAIN_SHA:0:8}"
