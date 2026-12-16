@@ -150,8 +150,8 @@ func (s *Store) CreateProjectInNamespaceWithDescription(ctx context.Context, cre
 	var collision bool
 	if err := tx.QueryRowContext(ctx, `
 		SELECT EXISTS(SELECT 1 FROM namespaces WHERE lower(full_path) = lower($1)) OR
-		       EXISTS(SELECT 1 FROM projects WHERE namespace_id = $2 AND lower(name) = lower($3))`,
-		namespacePath+"/"+path, namespaceID, name).Scan(&collision); err != nil {
+		       EXISTS(SELECT 1 FROM projects WHERE namespace_id = $2 AND lower(name) = lower($3) AND lower(path) <> lower($4))`,
+		namespacePath+"/"+path, namespaceID, name, path).Scan(&collision); err != nil {
 		return Project{}, err
 	}
 	if collision {

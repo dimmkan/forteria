@@ -375,7 +375,7 @@ python -c 'import json,sys; json.dump({"project_id":int(sys.argv[1]),"project_pa
 chmod 600 "$ROOT/.cache/stage3-browser/fixture.json"
 FORTERIA_BASE_URL="$BASE" FORTERIA_STAGE3_FIXTURE="$ROOT_NATIVE/.cache/stage3-browser/fixture.json" \
   STAGE3_OWNER_PASSWORD="$TEST_PASSWORD" STAGE3_MAINTAINER_PASSWORD="$TEST_PASSWORD" \
-  npm --prefix "$ROOT_NATIVE/web" run test:browser -- --config=playwright.stage3.config.ts
+  npm --prefix "$ROOT_NATIVE/web" run test:browser -- --config=playwright.stage3.config.ts 2>&1 | tee "$EVIDENCE/playwright.log"
 pass "production Chromium repository/settings tests and screenshots"
 
 step persistence-and-secret-scan
