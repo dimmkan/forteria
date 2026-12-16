@@ -55,7 +55,11 @@ printf 'STEP=stage1-fixture\n'
 [[ "$(docker image inspect "$OLD_IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" == "$EXPECTED_BASE_REVISION" ]] || {
   printf 'upgrade base image has unexpected OCI revision\n' >&2; exit 1;
 }
-docker run -d --name "$NAME" --publish "127.0.0.1:$PORT:8080" --volume "$CONFIG:/etc/forteria" --volume "$DATA:/var/lib/forteria" --stop-timeout 45 "$OLD_IMAGE" > "$TMP/container-id"
+BASE_ENV=()
+if [[ "$BASE_KIND" == stage2 ]]; then
+  BASE_ENV=(--env FORTERIA_ENV=development --env FORTERIA_SECURE_COOKIES=false --env FORTERIA_SIGNUP_ENABLED=true)
+fi
+docker run -d --name "$NAME" --publish "127.0.0.1:$PORT:8080" --volume "$CONFIG:/etc/forteria" --volume "$DATA:/var/lib/forteria" --stop-timeout 45 "${BASE_ENV[@]}" "$OLD_IMAGE" > "$TMP/container-id"
 wait_ready
 if [[ "$BASE_KIND" == stage2 ]]; then
   python -c 'import json,secrets,sys; password=secrets.token_urlsafe(24); json.dump({"username":"alice","email":"alice@example.invalid","name":"Alice","password":password},open(sys.argv[1],"w")); json.dump({"login":"alice","password":password,"next":"/groups"},open(sys.argv[2],"w"))' "$TMP/register.json" "$TMP/login.json"
