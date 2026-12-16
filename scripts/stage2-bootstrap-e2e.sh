@@ -59,7 +59,7 @@ post_with_pre_auth() {
   credential="$(awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/$key.cookies" | tail -n 1)"
   token="$(json_string csrf_token < "$TMP/$key.csrf.json")"
   printf 'header = "Cookie: forteria_pre_auth_session=%s"\nheader = "X-CSRF-Token: %s"\n' "$credential" "$token" |
-    curl --disable --silent --show-error --config - -H 'Content-Type: application/json' --data-binary "@$payload" \
+    curl --disable --silent --show-error --config - -c "$TMP/$key.cookies" -H 'Content-Type: application/json' --data-binary "@$payload" \
       --dump-header "$TMP/$key.login.headers" --output "$output" --write-out '%{http_code}' "$BASE/auth/login"
 }
 authenticated_get() {

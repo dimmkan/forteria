@@ -499,7 +499,7 @@ func TestLifecycleIntegrationInFlightRPCCancellation(t *testing.T) {
 			if err := os.Remove(startedPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(blockPath, []byte(project.RelativePath), 0o600); err != nil {
+			if err := os.WriteFile(blockPath, []byte(project.RelativePath), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			defer os.Remove(blockPath)

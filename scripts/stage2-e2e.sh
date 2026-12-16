@@ -84,18 +84,13 @@ call() {
 }
 
 issue_pre_auth() {
-  local key="$1" status token credential previous=""
-  if [[ -f "$TMP/$key.cookies" ]]; then
-    previous="$(awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/$key.cookies" | tail -n 1)"
-  fi
-  local args=(--disable --silent --show-error -c "$TMP/$key.cookies")
-  if [[ -n "$previous" ]]; then args+=(-H "Cookie: forteria_pre_auth_session=$previous"); fi
-  status="$(curl "${args[@]}" \
+  local key="$1" status token credential
+  status="$(curl --disable --silent --show-error -b "$TMP/$key.preauth.cookies" -c "$TMP/$key.preauth.cookies" \
     --dump-header "$TMP/$key.preauth.headers" --output "$TMP/$key.preauth.json" --write-out '%{http_code}' "$BASE/auth/csrf")"
   [[ "$status" == 200 ]] || fail "pre-auth CSRF issue for $key returned $status"
   grep -Eiq '^Cache-Control: no-store' "$TMP/$key.preauth.headers" || fail "pre-auth CSRF response is cacheable"
   token="$(json_string csrf_token < "$TMP/$key.preauth.json")"
-  credential="$(awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/$key.cookies" | tail -n 1)"
+  credential="$(awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/$key.preauth.cookies" | tail -n 1)"
   [[ "$token" == forteria_csrf_* && "$credential" == forteria_pre_auth_session_* ]] || fail "pre-auth credential issue"
   printf '%s\n%s\n' "$token" "$credential" >> "$PATTERNS"
 }
@@ -107,8 +102,8 @@ register_values() {
   chmod 600 "$TMP/$key.register-payload.json"
   issue_pre_auth "$key"
   cp "$TMP/$key.preauth.json" "$TMP/$key.consumed-preauth.json"
-  cp "$TMP/$key.cookies" "$TMP/$key.consumed-preauth.cookies"
-  curl --disable --silent --show-error -b "$TMP/$key.cookies" -c "$TMP/$key.cookies" \
+  cp "$TMP/$key.preauth.cookies" "$TMP/$key.consumed-preauth.cookies"
+  curl --disable --silent --show-error -b "$TMP/$key.cookies" -b "$TMP/$key.preauth.cookies" -c "$TMP/$key.cookies" \
     --dump-header "$TMP/$key.register.headers" --output "$output" --write-out '%{http_code}' \
     -H "X-CSRF-Token: $(json_string csrf_token < "$TMP/$key.preauth.json")" \
     -H 'Content-Type: application/json' --data-binary "@$TMP/$key.register-payload.json" "$BASE/auth/register"
@@ -128,7 +123,7 @@ login_values() {
   printf '{"login":"%s","password":"%s","next":"%s"}' "$login_name" "$password" "$next" > "$TMP/$key.login-payload.json"
   chmod 600 "$TMP/$key.login-payload.json"
   issue_pre_auth "$key"
-  curl --disable --silent --show-error -b "$TMP/$key.cookies" -c "$TMP/$key.cookies" \
+  curl --disable --silent --show-error -b "$TMP/$key.cookies" -b "$TMP/$key.preauth.cookies" -c "$TMP/$key.cookies" \
     --dump-header "$TMP/$key.login.headers" --output "$output" --write-out '%{http_code}' \
     -H "X-CSRF-Token: $(json_string csrf_token < "$TMP/$key.preauth.json")" \
     -H 'Content-Type: application/json' --data-binary "@$TMP/$key.login-payload.json" "$BASE/auth/login"
@@ -145,7 +140,8 @@ login() {
 }
 
 new_pat() {
-  local user="$1" output="$TMP/$user.pat.json"
+  local user="$1"
+  local output="$TMP/$user.pat.json"
   ctl pat create --user "$user" --name stage2 --scopes read_repository,write_repository --expires-at 2027-12-31T23:59:59Z > "$output"
   chmod 600 "$output"
   PAT_SECRETS[$user]="$(json_string token < "$output")"
@@ -154,7 +150,8 @@ new_pat() {
 }
 
 new_scoped_pat() {
-  local key="$1" user="$2" scopes="$3" output="$TMP/$key.pat.json"
+  local key="$1" user="$2" scopes="$3"
+  local output="$TMP/$key.pat.json"
   ctl pat create --user "$user" --name "$key" --scopes "$scopes" --expires-at 2027-12-31T23:59:59Z > "$output"
   chmod 600 "$output"
   SCOPED_PATS[$key]="$(json_string token < "$output")"
@@ -208,12 +205,12 @@ grep -Eiq 'HttpOnly' "$TMP/anonymous.preauth.headers" || fail "pre-auth cookie l
 grep -Eiq 'SameSite=Lax' "$TMP/anonymous.preauth.headers" || fail "pre-auth cookie lacks SameSite=Lax"
 grep -Eiq 'Path=/' "$TMP/anonymous.preauth.headers" || fail "pre-auth cookie lacks Path=/"
 if grep -Eiq 'Secure' "$TMP/anonymous.preauth.headers"; then fail "development pre-auth cookie unexpectedly Secure"; fi
-status="$(curl --disable --silent -b "$TMP/anonymous.cookies" --output "$TMP/preauth-user.json" --write-out '%{http_code}' "$BASE/api/v4/user")"
+status="$(curl --disable --silent -b "$TMP/anonymous.preauth.cookies" --output "$TMP/preauth-user.json" --write-out '%{http_code}' "$BASE/api/v4/user")"
 [[ "$status" == 401 ]] || fail "pre-auth cookie authorized current user"
-status="$(curl --disable --silent -b "$TMP/anonymous.cookies" -H "X-CSRF-Token: $(json_string csrf_token < "$TMP/anonymous.preauth.json")" \
+status="$(curl --disable --silent -b "$TMP/anonymous.preauth.cookies" -H "X-CSRF-Token: $(json_string csrf_token < "$TMP/anonymous.preauth.json")" \
   -H 'Content-Type: application/json' --data '{"name":"Preauth","path":"preauth-denied"}' --output "$TMP/preauth-group.json" --write-out '%{http_code}' "$BASE/api/v4/groups")"
 [[ "$status" == 401 ]] || fail "pre-auth cookie authorized protected group mutation"
-status="$(curl --disable --silent -b "$TMP/anonymous.cookies" --output "$TMP/preauth-git.json" --write-out '%{http_code}' "$BASE/private/probe.git/info/refs?service=git-upload-pack")"
+status="$(curl --disable --silent -b "$TMP/anonymous.preauth.cookies" --output "$TMP/preauth-git.json" --write-out '%{http_code}' "$BASE/private/probe.git/info/refs?service=git-upload-pack")"
 [[ "$status" == 401 ]] || fail "pre-auth cookie authorized Git HTTP"
 [[ "$(call anonymous POST /auth/register '' "$TMP/register-no-csrf.json")" == 403 ]] || fail "register without CSRF and body accepted"
 status="$(curl --disable --silent -H 'Content-Type: application/json' --data-binary "@$TMP/csrf-register-payload.json" --output "$TMP/register-no-session.json" --write-out '%{http_code}' "$BASE/auth/register")"
@@ -221,15 +218,15 @@ status="$(curl --disable --silent -H 'Content-Type: application/json' --data-bin
 status="$(curl --disable --silent -H 'Content-Type: application/json' --data-binary "@$TMP/csrf-login-payload.json" --output "$TMP/login-no-csrf.json" --write-out '%{http_code}' "$BASE/auth/login")"
 [[ "$status" == 403 ]] || fail "login without CSRF accepted"
 issue_pre_auth invalid
-status="$(curl --disable --silent -b "$TMP/invalid.cookies" -H 'X-CSRF-Token: invalid' -H 'Content-Type: application/json' --data-binary "@$TMP/csrf-register-payload.json" --output "$TMP/register-invalid.json" --write-out '%{http_code}' "$BASE/auth/register")"
+status="$(curl --disable --silent -b "$TMP/invalid.preauth.cookies" -H 'X-CSRF-Token: invalid' -H 'Content-Type: application/json' --data-binary "@$TMP/csrf-register-payload.json" --output "$TMP/register-invalid.json" --write-out '%{http_code}' "$BASE/auth/register")"
 [[ "$status" == 403 ]] || fail "invalid pre-auth CSRF accepted"
 status="$(curl --disable --silent -H "X-CSRF-Token: $(json_string csrf_token < "$TMP/anonymous.preauth.json")" -H 'Content-Type: application/json' --data-binary "@$TMP/csrf-login-payload.json" --output "$TMP/login-token-only.json" --write-out '%{http_code}' "$BASE/auth/login")"
 [[ "$status" == 403 ]] || fail "CSRF token without pre-auth session accepted"
 issue_pre_auth missing
-status="$(curl --disable --silent -b "$TMP/missing.cookies" -H 'Content-Type: application/json' --data-binary "@$TMP/csrf-login-payload.json" --output "$TMP/login-session-only.json" --write-out '%{http_code}' "$BASE/auth/login")"
+status="$(curl --disable --silent -b "$TMP/missing.preauth.cookies" -H 'Content-Type: application/json' --data-binary "@$TMP/csrf-login-payload.json" --output "$TMP/login-session-only.json" --write-out '%{http_code}' "$BASE/auth/login")"
 [[ "$status" == 403 ]] || fail "pre-auth session without CSRF accepted"
 issue_pre_auth mismatched
-status="$(curl --disable --silent -b "$TMP/mismatched.cookies" -H "X-CSRF-Token: $(json_string csrf_token < "$TMP/anonymous.preauth.json")" -H 'Content-Type: application/json' --data-binary "@$TMP/csrf-login-payload.json" --output "$TMP/login-mismatch.json" --write-out '%{http_code}' "$BASE/auth/login")"
+status="$(curl --disable --silent -b "$TMP/mismatched.preauth.cookies" -H "X-CSRF-Token: $(json_string csrf_token < "$TMP/anonymous.preauth.json")" -H 'Content-Type: application/json' --data-binary "@$TMP/csrf-login-payload.json" --output "$TMP/login-mismatch.json" --write-out '%{http_code}' "$BASE/auth/login")"
 [[ "$status" == 403 ]] || fail "mismatched pre-auth CSRF accepted"
 [[ "$(psql -tAc "SELECT count(*) FROM users WHERE username='csrfnegative'")" == 0 ]] || fail "CSRF-negative registration created a user"
 [[ "$(psql -tAc "SELECT count(*) FROM browser_sessions")" == 0 ]] || fail "CSRF-negative requests created authenticated sessions"
@@ -487,7 +484,7 @@ GROUPS_BEFORE="$(psql -tAc 'SELECT count(*) FROM namespaces')"
 [[ "$(call owner POST /api/v4/groups '{"name":"Browser Admin","path":"browser-admin","visibility":"private"}' "$TMP/browser-admin.json")" == 201 ]] || fail "browser session + CSRF administrative create"
 [[ "$(psql -tAc 'SELECT count(*) FROM namespaces')" == $((GROUPS_BEFORE + 1)) ]] || fail "browser administrative row missing"
 issue_pre_auth expired
-EXPIRED_PREAUTH="$(awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/expired.cookies" | tail -n 1)"
+EXPIRED_PREAUTH="$(awk -F '\t' '/forteria_pre_auth_session/{print $NF}' "$TMP/expired.preauth.cookies" | tail -n 1)"
 EXPIRED_PREAUTH_DIGEST="$(printf '%s' "$EXPIRED_PREAUTH" | sha256sum | awk '{print $1}')"
 EXPIRED_PREAUTH_ID="$(psql -tAc "SELECT id FROM pre_auth_sessions WHERE token_digest=decode('$EXPIRED_PREAUTH_DIGEST','hex')")"
 psql -c "UPDATE pre_auth_sessions SET expires_at=now()-interval '1 second' WHERE id=$EXPIRED_PREAUTH_ID" >/dev/null
