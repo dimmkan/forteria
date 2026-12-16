@@ -41,7 +41,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
     FORTERIA_SHELL_SECRET_FILE="/etc/forteria/secrets/shell_token" \
     FORTERIA_DEPENDENCY_TIMEOUT="2s" \
     FORTERIA_SHUTDOWN_TIMEOUT="15s" \
-    FORTERIA_RECONCILE_INTERVAL="5s"
+    FORTERIA_RECONCILE_INTERVAL="5s" \
+    GIT_CEILING_DIRECTORIES="/"
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git nginx openssl xz-utils && \
     rm -rf /var/lib/apt/lists/* && \

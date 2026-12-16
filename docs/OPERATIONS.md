@@ -187,3 +187,29 @@ FORTERIA_PORT=18089 ./scripts/stage2-upgrade-e2e.sh
 ```
 
 Suite создаёт disposable base fixture, проверяет PAT push/fetch после upgrade, migration versions `000003`/`000004`, immutable `relative_path`, cold backup и restore в новые volumes. Результаты `STAGE2_UPGRADE_E2E_RESULT=PASS` и `COLD_BACKUP_RESTORE=PASS` подтверждают именно эти сценарии.
+
+## Stage 3 project/repository UI
+
+Версия image: `forteria:0.4.0`. Миграция `000005_project_ui` additive добавляет description; обязательные stage-2 users/sessions/groups/memberships/projects/repositories сохраняются. Upgrade script также проверяет `000005`, две browser sessions и group membership на stage-2 base `6b668c588841941438f35d5f86e380485abeefdc`.
+
+```bash
+FORTERIA_IMAGE=forteria:0.4.0 FORTERIA_PORT=18099 ./scripts/stage3-e2e.sh
+FORTERIA_IMAGE=forteria:0.4.0 FORTERIA_PORT=18100 ./scripts/stage2-upgrade-e2e.sh
+FORTERIA_IMAGE=forteria:0.4.0 FORTERIA_STAGE1_IMAGE=forteria:0.3.0 \
+FORTERIA_UPGRADE_BASE_KIND=stage2 \
+FORTERIA_UPGRADE_BASE_REVISION=6b668c588841941438f35d5f86e380485abeefdc \
+FORTERIA_PORT=18101 ./scripts/stage2-upgrade-e2e.sh
+```
+
+Stage-3 suite использует production image, настоящий Linux/Windows Git client через Workhorse/Gitaly и отдельный `web/playwright.stage3.config.ts`. Проверяются public/internal/private API/UI/Git, roles/CSRF/PAT, rename/immutable physical path, immediate delete/tombstone, raw byte identity ≥ 1 000 000 bytes, XSS-safe Markdown/blob, same-name branch/tag через `ref_type` и restart persistence. Screenshots и sanitized evidence находятся в `.cache/stage3-browser/` и `.cache/stage3-e2e-<run>/`.
+
+Сборка release-candidate выполняется только из committed archive:
+
+```bash
+REVISION="$(git rev-parse HEAD)"
+git archive --format=tar HEAD | docker build \
+  --build-arg VERSION=0.4.0 --build-arg REVISION="$REVISION" \
+  --tag forteria:0.4.0 -
+```
+
+Project rename не создаёт redirect: старый logical Web/Git URL прекращает работать, numeric project ID и physical `relative_path` сохраняются. Delete немедленный и отличается от CE delayed deletion; tombstone сохраняет group nonempty semantics. Raw blob отдаётся streaming с `nosniff` и attachment, inline разрешён только для raster images. Repository-only PAT scopes остаются ограничены repository reads и не допускаются к general project list/show/update/delete.
