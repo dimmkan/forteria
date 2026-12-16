@@ -54,8 +54,8 @@ trap 'if [[ "$?" -eq 0 ]]; then rm -rf "$TMP"; else printf "E2E_TEMP_PRESERVED=%
 fail() { printf 'FAIL: %s\n' "$1" >&2; return 1; }
 step() { CURRENT_STEP="$1"; printf 'STEP=%s\n' "$CURRENT_STEP"; }
 pass() { printf 'PASS: %s\n' "$1"; }
-json_number() { sed -n "s/.*\"$1\": \?\([0-9][0-9]*\).*/\1/p" | head -n 1; }
-json_string() { sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" | head -n 1; }
+json_number() { python -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
+json_string() { python -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
 ctl() { "${DOCKER[@]}" exec "$NAME" forteriactl "$@"; }
 psql() { "${DOCKER[@]}" exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -v ON_ERROR_STOP=1 "$@"; }
 
