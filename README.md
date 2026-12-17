@@ -2,59 +2,113 @@
 
 <img src="brand/assets/forteria-horizontal.svg" alt="Forteria" width="360" />
 
-Forteria — независимый продукт с целью полного функционального и внешнего паритета со stable GitLab CE под собственным брендом. Этап 1 содержит настоящий vertical slice: PostgreSQL metadata и PAT → Go authorization → Workhorse → Gitaly SmartHTTP, repository read API, lifecycle/reconciliation, all-in-one runtime и полное семейство Forteria brand assets.
+Forteria — независимая Git-платформа с собственным брендом. Go Control Plane и Vue 3 frontend работают с PostgreSQL, Gitaly и GitLab Workhorse в versioned all-in-one Docker image. Цель проекта — полный функциональный и внешний паритет со stable GitLab Community Edition под брендом Forteria.
+
+**Первый MVP завершён на этапе 3B.** Полная функциональная и визуальная идентичность GitLab CE ещё не достигнута; реализованный API и UI срез описан в [матрице совместимости](docs/COMPATIBILITY.md). Forteria не является продуктом GitLab Inc. и не заявляет аффилиацию с GitLab.
+
+## Реализованные возможности
+
+- Регистрация, вход и выход; opaque browser sessions, pre-auth и authenticated CSRF, ротация и отзыв сессий.
+- Personal Access Tokens с хэшированием, сроком действия, отзывом и repository read/write scopes.
+- Персональные namespaces, иерархические группы и подгруппы с атомарным rename логических путей.
+- Проекты с `public`, `internal` и `private` visibility.
+- Роли Guest, Reporter, Developer, Maintainer и Owner; effective permissions учитывают direct и ancestor memberships, но не sibling groups.
+- Создание и удаление репозиториев через официальные Gitaly RPC с состояниями `creating`, `ready`, `failed`, `deleting`, `deleted`.
+- Настоящие Git HTTP `clone`, `fetch`, `pull` и `push` через Workhorse/Gitaly с аутентификацией username + PAT.
+- Чтение branches/tags, repository tree, blobs и README, список commits и commit summary.
+- GitLab-style UI групп, проектов и репозитория: unified subgroups/projects tree, contextual navigation, hierarchy и breadcrumbs, desktop/mobile states.
+- Health checks, structured JSON logs и request IDs.
+- Идемпотентный repository lifecycle, startup/periodic reconciliation и ручной recovery через `forteriactl repositories reconcile`.
+- Два persistent volumes, защищённые миграции, graceful shutdown, документированные upgrade/rollback и cold backup/restore.
+
+Ограничения и отличия от CE перечислены в [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md). Issues, merge requests, CI/CD, SSH, GraphQL, LFS, container registry, Web IDE, diff/blame и другие подсистемы следующих этапов ещё не реализованы. Полная совместимость с GitLab API v4 не заявляется.
+
+## Архитектура
+
+- Browser → NGINX → Vue static или Go HTTP API → PostgreSQL / official Gitaly RPC.
+- Git CLI → NGINX → Workhorse → Go pre-authorization → Workhorse → Gitaly SmartHTTP.
+- При push Gitaly вызывает защищённые Go internal endpoints `/api/v4/internal/allowed`, `/pre_receive` и `/post_receive`.
+- PostgreSQL хранит пользователей, sessions/PAT hashes, namespaces, groups, projects, memberships и repository lifecycle metadata. Git objects и refs принадлежат только Gitaly.
+- Физический `repositories.relative_path` неизменяем и не зависит от namespace/project path. PostgreSQL и Gitaly не образуют общую ACID-транзакцию; recovery использует idempotent operations и reconciliation.
+- Все процессы образа управляются S6 Overlay. Активный application process — `cmd/server`; `cmd/worker` не входит в runtime flow.
+
+Для Git HTTP Workhorse подписывает служебный запрос отдельным HS256 JWT и повторяет исходные method/path/query с Basic credentials на Go authorization endpoint. Go определяет проект по canonical database identity, проверяет PAT scope и effective role и возвращает Workhorse internal contract с canonical repository и Gitaly connection. Browser cookies для Git HTTP не принимаются. Pack data и blobs передаются потоково.
+
+Подробности и sequence diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), зафиксированные upstream contracts: [docs/UPSTREAM.md](docs/UPSTREAM.md).
 
 ## Быстрый запуск
 
-Требуется Docker с BuildKit. Версия установки — `0.2.0`; baseline GitLab/Gitaly/Workhorse — `19.6.3`.
+Требуется Docker на Linux x86_64/arm64; на Windows scripts запускаются из Git Bash с Docker Desktop. Актуальная версия — `0.4.1`; GitLab/Gitaly/Workhorse baseline — `19.6.3`.
 
 ```bash
+export FORTERIA_VERSION=0.4.1
+export FORTERIA_REVISION="$(git rev-parse HEAD)"
 ./scripts/docker-build.sh
-./scripts/docker-run.sh
-curl http://127.0.0.1:18080/health/live
-curl http://127.0.0.1:18080/health/ready
+
+docker run -d \
+  --name forteria \
+  --publish 127.0.0.1:18080:8080 \
+  --volume forteria-config:/etc/forteria \
+  --volume forteria-data:/var/lib/forteria \
+  --env FORTERIA_EXTERNAL_URL=https://git.example.com \
+  --stop-timeout 45 \
+  "forteria:${FORTERIA_VERSION}"
+
+curl --fail http://127.0.0.1:18080/health/live
+curl --fail http://127.0.0.1:18080/health/ready
 ```
 
-Named volumes `forteria-stage1-config` и `forteria-stage1-data` сохраняются при удалении контейнера. Для остановки: `./scripts/stop.sh`. Технические пользователи, проекты и PAT создаются локально через `forteriactl`, без открытого setup endpoint. Подробнее: [docs/OPERATIONS.md](docs/OPERATIONS.md).
+Замените `https://git.example.com` на доверенный публичный HTTPS origin. Production требует явный `FORTERIA_EXTERNAL_URL`; HTTPS должен завершаться на доверенном proxy перед NGINX. По умолчанию включены Secure cookies и выключена публичная регистрация.
 
-## Git HTTP и repository API
+Не удаляйте volumes при recreate:
 
-Git URL: `http://127.0.0.1:18080/<username>/<project>.git`. Аутентификация — username + PAT через credential helper/askpass. Поддерживаются clone/fetch/pull/push, ветки и теги.
+- `forteria-config` → `/etc/forteria`: validated configuration и generated instance secrets;
+- `forteria-data` → `/var/lib/forteria`: PostgreSQL, Git repositories, runtime state и migration markers.
 
-Реализован read-only срез `/api/v4/projects/:id/repository/{branches,tags,tree,commits,files/.../raw}`. Точные ограничения перечислены в [COMPATIBILITY.md](docs/COMPATIBILITY.md); полная API v4 совместимость не заявляется.
+### Bootstrap первого пользователя
 
-Воспроизводимый системный Git E2E против all-in-one image:
+Открытого setup endpoint и пароля по умолчанию нет. Локальный администратор создаёт первого browser-пользователя через stdin; пароль не передаётся в argv, environment или URL:
 
 ```bash
-export FORTERIA_VERSION=0.2.0
-./scripts/docker-build.sh
-DOCKER_CONTEXT=desktop-linux FORTERIA_PORT=18080 \
-  ./scripts/stage1-e2e.sh > .cache/stage1-e2e.log 2>&1
+IFS= read -r -s -p 'Bootstrap password: ' password
+printf '\n'
+printf '%s\n' "$password" | docker exec -i forteria \
+  forteriactl user create --username alice --password-stdin
+unset password
 ```
 
-Suite включает second clone, nested files, main/feature/tag, negative authorization, restart/recreate persistence, lifecycle recovery и проверку отсутствия PAT в logs.
+После этого пользователь входит через обычный browser login. PAT создаются локально через `forteriactl pat create`; исходный токен показывается один раз и не должен попадать в shell history, URL или logs. Точные команды и ограничения scopes: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
-## Development
+## Разработка и проверки
 
-Версии: Go `1.26.x`, Node.js `22.23.1`, PostgreSQL `16.16`, Gitaly/Workhorse `19.6.3`.
+Зафиксированные toolchain versions: Go `1.26.0`, Node.js `22.23.1`, PostgreSQL `16.16`. Команды выполняются из корня репозитория:
 
 ```bash
+./scripts/setup.sh
+npm --prefix web run dev
+
 ./scripts/check.sh
-npm --prefix web run test:browser
+python -m pip install --target .cache/brand-python -r brand/requirements.txt
 python brand/check.py
 ```
 
-Development design preview: `http://127.0.0.1:5173/design-preview`. Production browser check: `FORTERIA_BASE_URL=http://127.0.0.1:18080 npm --prefix web run test:browser`.
+`setup.sh` загружает Go/npm dependencies и подготавливает development configs/secrets. Полный application stack проверяется на all-in-one image. Основной Stage 3B E2E использует реальные PostgreSQL, Gitaly, Workhorse, системный Git и production Playwright:
 
-Brand source хранится в `brand/source/forteria-master.png`; производные и usage notes — в [brand/README.md](brand/README.md). Runtime не зависит от внешних image hosts.
+```bash
+FORTERIA_IMAGE=forteria:0.4.1 FORTERIA_PORT=18094 FORTERIA_DISABLED_PORT=18095 \
+FORTERIA_E2E_RUN_ID=<tracked-run> ./scripts/stage3b-e2e.sh
+```
 
-## Документы
+Текущий Stage 3B runner задаёт Docker Desktop context `desktop-linux`; при необходимости на Windows Docker CLI находится по пути, заданному в script. `scripts/check.sh` выполняет Go format/tests/vet и frontend format/lint/typecheck/unit tests/build. Дополнительные сценарии и evidence описаны в [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
-- [Upstream и внутренние контракты](docs/UPSTREAM.md)
-- [Архитектура и sequence diagrams](docs/ARCHITECTURE.md)
-- [Compatibility matrix](docs/COMPATIBILITY.md)
-- [Visual baseline](docs/DESIGN_BASELINE.md)
-- [Operations](docs/OPERATIONS.md)
+## Документация
+
+- [Эксплуатация, bootstrap и health checks](docs/OPERATIONS.md)
+- [Upgrade и ограничения rollback](docs/OPERATIONS.md#upgrade)
+- [Cold backup / restore](docs/OPERATIONS.md#backup--restore)
+- [Совместимость с GitLab CE](docs/COMPATIBILITY.md)
+- [Архитектура и Git HTTP flows](docs/ARCHITECTURE.md)
+- [Upstream versions, SHA и contracts](docs/UPSTREAM.md)
+- [Visual baseline и screenshot evidence](docs/DESIGN_BASELINE.md)
 - [ADR](docs/adr/)
-
-Issues, Merge Requests, CI/CD, SSH, GraphQL, LFS, registry, полноценная регистрация/login UI и repository UI относятся к следующим отдельным этапам.
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
