@@ -93,6 +93,11 @@ func (h *BrowserHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeAPIError(w, http.StatusServiceUnavailable, "503 Namespaces Unavailable")
 			return
 		}
+		result, err = h.authorizeNamespaceDTOs(r.Context(), actor, result)
+		if err != nil {
+			writeAPIError(w, http.StatusServiceUnavailable, "503 Namespace Metadata Unavailable")
+			return
+		}
 		writeAPIJSON(w, http.StatusOK, result)
 	case r.URL.Path == "/api/v4/groups" || strings.HasPrefix(r.URL.Path, "/api/v4/groups/"):
 		h.serveGroups(w, r, actor)

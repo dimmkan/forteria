@@ -119,7 +119,12 @@ func (h *BrowserHandler) createProject(w http.ResponseWriter, r *http.Request, a
 		writeAPIError(w, http.StatusServiceUnavailable, "503 Project Unavailable")
 		return
 	}
-	writeAPIJSON(w, http.StatusCreated, h.projectDTO(r, actor, project))
+	result, err := h.authorizeProjectDTOs(r.Context(), actor, []projects.Project{h.projectDTO(r, actor, project)})
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Project Metadata Unavailable")
+		return
+	}
+	writeAPIJSON(w, http.StatusCreated, result[0])
 }
 
 func (h *BrowserHandler) listProjects(w http.ResponseWriter, r *http.Request, actor *auth.Actor) {
@@ -152,8 +157,22 @@ func (h *BrowserHandler) listProjects(w http.ResponseWriter, r *http.Request, ac
 	if page.Number > 1 && result.Total > 0 {
 		w.Header().Set("X-Prev-Page", strconv.Itoa(page.Number-1))
 	}
+	projectIDs := make([]int64, 0, len(result.Projects))
+	for _, project := range result.Projects {
+		projectIDs = append(projectIDs, project.ID)
+	}
+	roles, err := h.permissions.EffectiveProjectRoles(r.Context(), actorID(actor), projectIDs)
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Permissions Unavailable")
+		return
+	}
 	for index := range result.Projects {
-		result.Projects[index] = h.projectDTO(r, actor, result.Projects[index])
+		result.Projects[index] = h.projectDTOWithRole(r, actor, result.Projects[index], roles[result.Projects[index].ID])
+	}
+	result.Projects, err = h.authorizeProjectDTOs(r.Context(), actor, result.Projects)
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Project Metadata Unavailable")
+		return
 	}
 	writeAPIJSON(w, http.StatusOK, result.Projects)
 }
@@ -168,13 +187,12 @@ func (h *BrowserHandler) getProject(w http.ResponseWriter, r *http.Request, acto
 		return
 	}
 	project = h.projectDTO(r, actor, project)
-	ancestors, err := h.projects.NamespaceAncestors(r.Context(), project.NamespaceID)
+	result, err := h.authorizeProjectDTOs(r.Context(), actor, []projects.Project{project})
 	if err != nil {
 		writeAPIError(w, http.StatusServiceUnavailable, "503 Project Details Unavailable")
 		return
 	}
-	project.NamespaceAncestors = ancestors
-	writeAPIJSON(w, http.StatusOK, project)
+	writeAPIJSON(w, http.StatusOK, result[0])
 }
 
 func (h *BrowserHandler) updateProject(w http.ResponseWriter, r *http.Request, actor *auth.Actor, identifier string) {
@@ -204,13 +222,12 @@ func (h *BrowserHandler) updateProject(w http.ResponseWriter, r *http.Request, a
 		return
 	}
 	updated = h.projectDTO(r, actor, updated)
-	ancestors, err := h.projects.NamespaceAncestors(r.Context(), updated.NamespaceID)
+	result, err := h.authorizeProjectDTOs(r.Context(), actor, []projects.Project{updated})
 	if err != nil {
 		writeAPIError(w, http.StatusServiceUnavailable, "503 Project Details Unavailable")
 		return
 	}
-	updated.NamespaceAncestors = ancestors
-	writeAPIJSON(w, http.StatusOK, updated)
+	writeAPIJSON(w, http.StatusOK, result[0])
 }
 
 func (h *BrowserHandler) deleteProject(w http.ResponseWriter, r *http.Request, actor *auth.Actor, identifier string) {
@@ -269,12 +286,20 @@ func (h *BrowserHandler) requireProjectRole(w http.ResponseWriter, r *http.Reque
 }
 
 func (h *BrowserHandler) projectDTO(r *http.Request, actor *auth.Actor, project projects.Project) projects.Project {
+	role := 0
+	if actor != nil {
+		if effectiveRole, err := h.permissions.EffectiveProjectRole(r.Context(), actor.UserID, project.ID); err == nil {
+			role = effectiveRole
+		}
+	}
+	return h.projectDTOWithRole(r, actor, project, role)
+}
+
+func (h *BrowserHandler) projectDTOWithRole(r *http.Request, actor *auth.Actor, project projects.Project, role int) projects.Project {
 	project.WebURL = h.externalURL.Project(project.PathWithNamespace, false)
 	project.HTTPURLToRepo = h.externalURL.Project(project.PathWithNamespace, true)
 	if actor != nil {
-		if role, err := h.permissions.EffectiveProjectRole(r.Context(), actor.UserID, project.ID); err == nil {
-			project.AccessLevel = role
-		}
+		project.AccessLevel = role
 	}
 	if project.RepositoryState == "ready" {
 		if defaultBranch, err := h.reader.DefaultBranch(r.Context(), project); err == nil {

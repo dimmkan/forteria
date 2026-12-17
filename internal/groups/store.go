@@ -22,27 +22,28 @@ var (
 )
 
 type Group struct {
-	ID                int64      `json:"id"`
-	ParentID          *int64     `json:"parent_id"`
-	Name              string     `json:"name"`
-	Path              string     `json:"path"`
-	FullPath          string     `json:"full_path"`
-	FullName          string     `json:"full_name"`
-	Description       string     `json:"description"`
-	Visibility        string     `json:"visibility"`
-	Depth             int        `json:"depth"`
-	WebURL            string     `json:"web_url"`
-	AccessLevel       int        `json:"access_level,omitempty"`
-	SubgroupCount     int        `json:"subgroup_count"`
-	ProjectCount      int        `json:"project_count"`
-	CanCreateSubgroup bool       `json:"can_create_subgroup"`
-	CanCreateProject  bool       `json:"can_create_project"`
-	CanLeaveGroup     bool       `json:"can_leave_group"`
-	Ancestors         []Ancestor `json:"ancestors"`
-	CreatedAt         time.Time  `json:"created_at"`
-	UpdatedAt         time.Time  `json:"updated_at"`
-	Projects          []Project  `json:"projects,omitempty"`
-	Subgroups         []Group    `json:"subgroups,omitempty"`
+	ID                 int64      `json:"id"`
+	ParentID           *int64     `json:"parent_id"`
+	Name               string     `json:"name"`
+	Path               string     `json:"path"`
+	FullPath           string     `json:"full_path"`
+	FullName           string     `json:"full_name"`
+	Description        string     `json:"description"`
+	Visibility         string     `json:"visibility"`
+	Depth              int        `json:"depth"`
+	WebURL             string     `json:"web_url"`
+	AccessLevel        int        `json:"access_level,omitempty"`
+	SubgroupCount      int        `json:"subgroup_count"`
+	ProjectCount       int        `json:"project_count"`
+	CanCreateSubgroup  bool       `json:"can_create_subgroup"`
+	CanCreateProject   bool       `json:"can_create_project"`
+	CanLeaveGroup      bool       `json:"can_leave_group"`
+	Ancestors          []Ancestor `json:"ancestors"`
+	AncestorsTruncated bool       `json:"ancestors_truncated,omitempty"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
+	Projects           []Project  `json:"projects,omitempty"`
+	Subgroups          []Group    `json:"subgroups,omitempty"`
 }
 
 type Project struct {

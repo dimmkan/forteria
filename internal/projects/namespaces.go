@@ -11,13 +11,15 @@ func (s *Store) NamespaceIDByPath(ctx context.Context, fullPath string) (int64, 
 }
 
 type Namespace struct {
-	ID          int64  `json:"id"`
-	Kind        string `json:"kind"`
-	Name        string `json:"name"`
-	Path        string `json:"path"`
-	FullPath    string `json:"full_path"`
-	Visibility  string `json:"visibility"`
-	AccessLevel int    `json:"access_level"`
+	ID                          int64               `json:"id"`
+	Kind                        string              `json:"kind"`
+	Name                        string              `json:"name"`
+	Path                        string              `json:"path"`
+	FullPath                    string              `json:"full_path"`
+	Visibility                  string              `json:"visibility"`
+	AccessLevel                 int                 `json:"access_level"`
+	NamespaceAncestors          []NamespaceAncestor `json:"namespace_ancestors"`
+	NamespaceAncestorsTruncated bool                `json:"namespace_ancestors_truncated"`
 }
 
 func (s *Store) ListAccessibleNamespaces(ctx context.Context, userID int64) ([]Namespace, error) {

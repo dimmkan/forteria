@@ -91,6 +91,11 @@ func (h *BrowserHandler) listGroups(w http.ResponseWriter, r *http.Request, acto
 		writeAPIError(w, http.StatusServiceUnavailable, "503 Groups Unavailable")
 		return
 	}
+	result, err = h.authorizeGroupDTOs(r.Context(), actor, result)
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Permissions Unavailable")
+		return
+	}
 	writeAPIJSON(w, http.StatusOK, result)
 }
 
@@ -120,7 +125,12 @@ func (h *BrowserHandler) createGroup(w http.ResponseWriter, r *http.Request, act
 		writeGroupError(w, err)
 		return
 	}
-	writeAPIJSON(w, http.StatusCreated, group)
+	result, err := h.authorizeGroupDTOs(r.Context(), actor, []groups.Group{group})
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Permissions Unavailable")
+		return
+	}
+	writeAPIJSON(w, http.StatusCreated, result[0])
 }
 
 func (h *BrowserHandler) getGroup(w http.ResponseWriter, r *http.Request, actor *auth.Actor, identifier string) {
@@ -145,7 +155,12 @@ func (h *BrowserHandler) getGroup(w http.ResponseWriter, r *http.Request, actor 
 	group.CanCreateSubgroup = role >= 50
 	group.CanCreateProject = role >= 30
 	group.CanLeaveGroup = details.DirectMember
-	writeAPIJSON(w, http.StatusOK, group)
+	result, err := h.authorizeGroupDTOs(r.Context(), actor, []groups.Group{group})
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Permissions Unavailable")
+		return
+	}
+	writeAPIJSON(w, http.StatusOK, result[0])
 }
 
 func (h *BrowserHandler) updateGroup(w http.ResponseWriter, r *http.Request, actor *auth.Actor, identifier string) {
@@ -167,7 +182,12 @@ func (h *BrowserHandler) updateGroup(w http.ResponseWriter, r *http.Request, act
 		return
 	}
 	group.AccessLevel = 50
-	writeAPIJSON(w, http.StatusOK, group)
+	result, err := h.authorizeGroupDTOs(r.Context(), actor, []groups.Group{group})
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Permissions Unavailable")
+		return
+	}
+	writeAPIJSON(w, http.StatusOK, result[0])
 }
 
 func (h *BrowserHandler) deleteGroup(w http.ResponseWriter, r *http.Request, actor *auth.Actor, identifier string) {
@@ -201,6 +221,11 @@ func (h *BrowserHandler) listGroupChildren(w http.ResponseWriter, r *http.Reques
 		writeAPIError(w, http.StatusServiceUnavailable, "503 Group Children Unavailable")
 		return
 	}
+	result.Children, err = h.authorizeChildDTOs(r.Context(), actor, result.Children)
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Permissions Unavailable")
+		return
+	}
 	totalPages := (result.Total + page.PerPage - 1) / page.PerPage
 	w.Header().Set("X-Total", strconv.Itoa(result.Total))
 	w.Header().Set("X-Total-Pages", strconv.Itoa(totalPages))
@@ -222,6 +247,11 @@ func (h *BrowserHandler) listSubgroups(w http.ResponseWriter, r *http.Request, a
 	result, err := h.groups.List(r.Context(), actorID(actor), true, &id)
 	if err != nil {
 		writeAPIError(w, http.StatusServiceUnavailable, "503 Groups Unavailable")
+		return
+	}
+	result, err = h.authorizeGroupDTOs(r.Context(), actor, result)
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Permissions Unavailable")
 		return
 	}
 	writeAPIJSON(w, http.StatusOK, result)

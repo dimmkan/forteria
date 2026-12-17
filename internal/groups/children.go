@@ -4,15 +4,11 @@ import (
 	"context"
 	"strings"
 	"time"
+
+	"forteria.dev/forteria/internal/namespaces"
 )
 
-type Ancestor struct {
-	ID       int64  `json:"id"`
-	Name     string `json:"name"`
-	Path     string `json:"path"`
-	FullPath string `json:"full_path"`
-	WebURL   string `json:"web_url"`
-}
+type Ancestor = namespaces.Ancestor
 
 type Details struct {
 	Ancestors     []Ancestor
