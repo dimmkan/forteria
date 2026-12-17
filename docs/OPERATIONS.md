@@ -250,6 +250,19 @@ FORTERIA_E2E_RUN_ID=<tracked-run> ./scripts/stage3-standard-browser-e2e.sh
 
 Runner закрепляет run ID и role `general` в Docker labels, проверяет фактический container ID до и после suite, читает `/auth/config` и записывает sanitized baseURL, role и `signup_enabled`. Ожидаемый результат — `4 passed, 2 skipped`; skips относятся только к development design preview. Bootstrap/security suite по-прежнему использует отдельный `signup_enabled=false` target и ожидаемый `403` на registration; standard runner не выбирает этот target и не переключает baseURL после старта.
 
+### Release process orchestration
+
+`scripts/stage3_release.py` принимает JSON plan с уникальным `run_id`, списком `gates`, командой, timeout и environment каждого gate. Каждый process запускается с PID и OS handle; stdout/stderr направляются в отдельный log текущего evidence directory. Только orchestrator пишет `release-result.json` и `result.txt`, после фактического reap и закрытия process tree всех children. Промежуточные counts и строки `PASS` в child logs не являются release verdict.
+
+Policy `abort-and-wait` при первом failed gate фиксирует release `ABORTED`, дожидается уже запущенные gates до их terminal states и не засчитывает последующие completions как release evidence (`IGNORED_AFTER_ABORT`). Policy `wait-all` дожидается все gates и возвращает `FAIL`, если хотя бы один завершился ошибкой. Timeout всегда даёт `ABORTED`, завершает оставшиеся tracked process trees и ожидает их reap. На Windows используется Job Object с `KILL_ON_JOB_CLOSE`, на POSIX — отдельная process group; после normal completion оставшиеся descendants также завершаются.
+
+```bash
+python scripts/stage3_release.py --plan <plan.json> --evidence <new-evidence-directory>
+python scripts/stage3-release-harness-test.py
+```
+
+Harness детерминированно проверяет normal completion, timeout/reap, late PASS после abort, failing gate среди parallel jobs и отсутствие живого grandchild после завершения. Для external URL matrix задаётся timeout `900` секунд: прежний полный matrix занял около 205 секунд от первого container до terminal result, поэтому budget сохраняет более чем четырёхкратный запас. Timeout не заменяет ожидание child; accepted/rejected cases принимаются только с фактическими terminal/healthy states текущего tracked run.
+
 Сборка release-candidate выполняется только из committed archive:
 
 ```bash
