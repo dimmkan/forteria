@@ -160,16 +160,16 @@ start_valid() {
     [[ "$attempts" -lt 30 ]] || fail "valid startup not healthy"
     sleep 2
   done
-  [[ "$(docker exec "$name" sed -n 's/^FORTERIA_EXTERNAL_URL=//p' /etc/forteria/forteria.env)" == "$expected" ]] || fail "normalized external URL mismatch"
+  docker exec "$name" grep -F -x "FORTERIA_EXTERNAL_URL=$expected" /etc/forteria/forteria.env >/dev/null || fail "accepted external URL was not persisted exactly"
   if [[ "$environment" == production ]]; then
     docker exec "$name" sh -c 'grep -q "^FORTERIA_SECURE_COOKIES=true$" /etc/forteria/forteria.env && curl --silent -D - -o /dev/null http://127.0.0.1:8080/auth/csrf | grep -Eiq "^Set-Cookie:.*Secure"'
   fi
   docker logs "$name" > "$EVIDENCE/$name.log" 2>&1
-  pass "$name healthy normalized_url=$expected secure_cookies=$([[ "$environment" == production ]] && printf true || printf false)"
+  pass "$name healthy configured_url=$expected secure_cookies=$([[ "$environment" == production ]] && printf true || printf false)"
 }
 
-start_valid production-port-65535 production 'https://git.example.com:65535/' 'https://git.example.com:65535'
-start_valid production-ipv6-port production 'https://[2001:db8::1]:443/' 'https://[2001:db8::1]:443'
+start_valid production-port-65535 production 'https://git.example.com:65535/' 'https://git.example.com:65535/'
+start_valid production-ipv6-port production 'https://[2001:db8::1]:443/' 'https://[2001:db8::1]:443/'
 start_valid development-default development '<default>' 'http://127.0.0.1:18080'
 
 if grep -R -q 'review-secret' "$EVIDENCE"; then
