@@ -37,14 +37,22 @@
       </div>
       <div class="app-header__right">
         <details v-if="auth.user" ref="userMenu" class="user-menu">
-          <summary class="user-summary">
+          <summary
+            class="user-summary"
+            role="button"
+            aria-label="Меню пользователя"
+          >
             <span class="avatar user-avatar" aria-hidden="true">{{
               userInitials
             }}</span>
             <span class="current-user">{{ auth.user.name }}</span>
             <AppIcon name="chevron-down" :size="12" />
           </summary>
-          <div class="user-menu__popover">
+          <div
+            class="user-menu__popover"
+            role="region"
+            aria-label="Действия пользователя"
+          >
             <strong>{{ auth.user.name }}</strong>
             <span class="username">@{{ auth.user.username }}</span>
             <span class="user-email">{{ auth.user.email }}</span>
