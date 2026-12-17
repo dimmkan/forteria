@@ -241,6 +241,15 @@ FORTERIA_PORT=18101 ./scripts/stage2-upgrade-e2e.sh
 
 Stage-3 suite использует production image, настоящий Linux/Windows Git client через Workhorse/Gitaly и отдельный `web/playwright.stage3.config.ts`. Проверяются public/internal/private API/UI/Git, roles/CSRF/PAT, rename/immutable physical path, immediate delete/tombstone, raw byte identity ≥ 1 000 000 bytes, XSS-safe Markdown/blob, same-name branch/tag через `ref_type` и restart persistence. Screenshots и sanitized evidence находятся в `.cache/stage3-browser/` и `.cache/stage3-e2e-<run>/`.
 
+Standard production Playwright запускается только против отдельного general development/E2E target с `signup_enabled=true`:
+
+```bash
+FORTERIA_IMAGE=forteria:0.4.0 FORTERIA_PORT=18130 \
+FORTERIA_E2E_RUN_ID=<tracked-run> ./scripts/stage3-standard-browser-e2e.sh
+```
+
+Runner закрепляет run ID и role `general` в Docker labels, проверяет фактический container ID до и после suite, читает `/auth/config` и записывает sanitized baseURL, role и `signup_enabled`. Ожидаемый результат — `4 passed, 2 skipped`; skips относятся только к development design preview. Bootstrap/security suite по-прежнему использует отдельный `signup_enabled=false` target и ожидаемый `403` на registration; standard runner не выбирает этот target и не переключает baseURL после старта.
+
 Сборка release-candidate выполняется только из committed archive:
 
 ```bash

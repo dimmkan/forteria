@@ -12,6 +12,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: "list",
+  globalSetup: "./tests/browser/target-preflight.ts",
   use: {
     baseURL,
     headless: true,
