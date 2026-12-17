@@ -375,13 +375,26 @@ docker exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U postgres -d fort
 python - "$EVIDENCE_NATIVE/metadata-queries.log" "$EVIDENCE_NATIVE/metadata-query-count.json" <<'PY'
 import json
 from pathlib import Path
+import re
 import sys
+
 text = Path(sys.argv[1]).read_text()
+executed = []
+statement = None
+for line in text.splitlines():
+    if re.match(r"^\d{4}-\d{2}-\d{2} ", line):
+        if statement is not None:
+            executed.append("\n".join(statement))
+        statement = [line] if " LOG:" in line and " execute " in line else None
+    elif statement is not None:
+        statement.append(line)
+if statement is not None:
+    executed.append("\n".join(statement))
 counts = {
     "requests": 4,
-    "readable_group_metadata_queries": text.count("readable-group-metadata"),
-    "namespace_ancestor_queries": text.count("namespace-ancestors"),
-    "effective_project_role_batch_queries": text.count("effective-project-roles"),
+    "readable_group_metadata_queries": sum("readable-group-metadata" in item for item in executed),
+    "namespace_ancestor_queries": sum("namespace-ancestors" in item for item in executed),
+    "effective_project_role_batch_queries": sum("effective-project-roles" in item for item in executed),
 }
 counts["pass"] = counts["readable_group_metadata_queries"] == 4 and counts["namespace_ancestor_queries"] == 2 and counts["effective_project_role_batch_queries"] == 1
 Path(sys.argv[2]).write_text(json.dumps(counts, indent=2) + "\n")
