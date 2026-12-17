@@ -92,6 +92,8 @@ DOCKER_CONTEXT=desktop-linux FORTERIA_PORT=18080 \
 
 Suite проверяет empty clone, README/nested files, main/feature/tag, fetch/pull, independent second clone, commits в обоих направлениях, repository API, idempotent lifecycle, recovery fixtures, graceful restart, recreate на тех же volumes, negative authorization matrix, disconnect, healthcheck и отсутствие PAT в logs. PAT передаётся через временный `GIT_ASKPASS` и stdin curl config; remote URLs, process arguments и отчёты его не содержат. На Windows suite использует native temp paths и изолированный Git credential config.
 
+После HTTP readiness Docker health inspection имеет bounded retry внутри прежнего timeout. Каждая неуспешная попытка выводит exit code, sanitized stderr и доступный container state; исчерпание бюджета остаётся FAIL. `scripts/stage1-readiness-harness-test.sh` проверяет transient 127 с последующей делегацией настоящему Docker и persistent failure на отдельном disposable container. Для stress задаются `FORTERIA_WORKHORSE_RESTART_ITERATIONS=20`, уникальные `FORTERIA_E2E_RUN_ID`, ports и named volumes.
+
 Последние строки результата: `STAGE1_E2E_RESULT=PASS`, container и volume names. Контейнер остаётся для browser/production проверок; временные host credentials удаляются trap. Для диагностики используются `docker logs <container>` без вывода сохранённых PAT.
 
 ## Проверка и graceful shutdown

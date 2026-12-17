@@ -52,9 +52,10 @@ FAIL_DIR="${FORTERIA_E2E_FAILURE_DIR:-$ROOT/.cache/stage1-e2e-failures/$RUN_ID}"
 
 sanitize_command() {
   sed -E \
-    -e 's/forteria_pat_[A-Za-z0-9._-]+/<redacted-pat>/g' \
+    -e 's/forteria_(pat|session|pre_auth_session|csrf)_[A-Za-z0-9._-]+/<redacted-credential>/g' \
     -e 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/<redacted-jwt>/g' \
-    -e 's/(PRIVATE-TOKEN:|Authorization:|token=|password=)[^ "]+/\1<redacted>/gi'
+    -e 's/(PRIVATE-TOKEN:|Authorization:|Cookie:|X-CSRF-Token:|token=|password=)[^ "\r\n]+/\1<redacted>/gi' \
+    -e 's#(postgres(ql)?://)[^/@[:space:]]+@#\1<redacted>@#g'
 }
 
 capture_failure() {
@@ -74,7 +75,7 @@ capture_failure() {
     printf 'E2E_FAILURE_TIME=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     printf 'E2E_TEMP_DIR=%s\n' "$TMP"
   } | tee "$FAIL_DIR/failure.txt" >&2
-  for name in ls-remote-workhorse-restart.stdout ls-remote-workhorse-restart.stderr readiness.log workhorse-before.pid workhorse-after.pid; do
+  for name in ls-remote-workhorse-restart.stdout ls-remote-workhorse-restart.stderr readiness.log docker-inspect.log workhorse-before.pid workhorse-after.pid; do
     if [[ -f "$TMP/$name" ]]; then
       cp "$TMP/$name" "$FAIL_DIR/$name"
     fi
@@ -214,6 +215,56 @@ anonymous_status() {
   curl --silent --output "$TMP/http-null" --write-out '%{http_code}' "$BASE$1"
 }
 
+wait_docker_healthy() {
+  local attempts=0 max_attempts="${FORTERIA_DOCKER_INSPECT_ATTEMPTS:-60}"
+  local retry_delay="${FORTERIA_DOCKER_INSPECT_RETRY_DELAY:-2}"
+  local output health state stderr state_output state_stderr state_exit exit_code
+  if [[ ! "$max_attempts" =~ ^[1-9][0-9]*$ || ! "$retry_delay" =~ ^[0-9]+$ ]]; then
+    fail "invalid Docker inspect retry budget"
+    return 1
+  fi
+  DOCKER_HEALTH=""
+  while [[ "$attempts" -lt "$max_attempts" ]]; do
+    attempts=$((attempts + 1))
+    exit_code=0
+    state="unavailable"
+    state_exit=0
+    if output="$("${DOCKER[@]}" inspect --format '{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$NAME" 2> "$TMP/docker-inspect.stderr")"; then
+      health="${output##*|}"
+      state="${output%%|*}"
+    else
+      exit_code=$?
+      health="unavailable"
+      if state_output="$("${DOCKER[@]}" inspect --format '{{.State.Status}}' "$NAME" 2> "$TMP/docker-state.stderr")"; then
+        state="$state_output"
+      else
+        state_exit=$?
+      fi
+    fi
+    stderr="$(sanitize_command < "$TMP/docker-inspect.stderr" | tr '\r\n' '  ')"
+    state_stderr=""
+    if [[ -f "$TMP/docker-state.stderr" ]]; then
+      state_stderr="$(sanitize_command < "$TMP/docker-state.stderr" | tr '\r\n' '  ')"
+      rm -f "$TMP/docker-state.stderr"
+    fi
+    if [[ "$exit_code" -ne 0 || "$health" != healthy ]]; then
+      printf 'DOCKER_INSPECT_ATTEMPT=%s exit_code=%s container_state=%s health=%s stderr=%s state_exit_code=%s state_stderr=%s\n' \
+        "$attempts" "$exit_code" "$(printf '%s' "$state" | sanitize_command | tr '\r\n' '  ')" "$health" \
+        "${stderr:-<empty>}" "$state_exit" "${state_stderr:-<empty>}" | tee -a "$TMP/docker-inspect.log" >&2
+    fi
+    if [[ "$exit_code" -eq 0 && "$health" == healthy ]]; then
+      DOCKER_HEALTH="$health"
+      return 0
+    fi
+    if [[ "$attempts" -ge "$max_attempts" ]]; then
+      fail "Docker healthcheck timeout after $attempts inspect attempts"
+      return 1
+    fi
+    sleep "$retry_delay"
+  done
+  return 1
+}
+
 wait_ready() {
   local attempts=0 response health
   until curl --silent --fail "$BASE/health/ready" > "$TMP/ready.json"; do
@@ -221,14 +272,11 @@ wait_ready() {
     [[ "$attempts" -lt 120 ]] || fail "readiness timeout"
     sleep 2
   done
-  attempts=0
-  until [[ "$("${DOCKER[@]}" inspect --format '{{.State.Health.Status}}' "$NAME")" == "healthy" ]]; do
-    attempts=$((attempts + 1))
-    [[ "$attempts" -lt 60 ]] || fail "Docker healthcheck timeout"
-    sleep 2
-  done
+  if ! wait_docker_healthy; then
+    return 1
+  fi
   response="$(tr -d '\r\n' < "$TMP/ready.json")"
-  health="$("${DOCKER[@]}" inspect --format '{{.State.Health.Status}}' "$NAME")"
+  health="$DOCKER_HEALTH"
   printf 'READINESS_OK time=%s step=%s http=200 health=%s response=%s\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$CURRENT_STEP" "$health" "$response" | tee -a "$TMP/readiness.log"
 }
@@ -266,7 +314,7 @@ workhorse_restart_once() {
   local iteration="$1"
   step "workhorse-$iteration-pid-before"
   WORKHORSE_BEFORE="$("${DOCKER[@]}" exec "$NAME" pgrep -f '^gitlab-workhorse ')"
-  printf '%s\n' "$WORKHORSE_BEFORE" > "$TMP/workhorse-before.pid"
+  printf '%s\n' "$WORKHORSE_BEFORE" | tee "$TMP/workhorse-before.pid" "$TMP/workhorse-$iteration-before.pid" > /dev/null
   printf 'WORKHORSE_BEFORE_PID=%s ITERATION=%s\n' "$WORKHORSE_BEFORE" "$iteration"
 
   step "workhorse-$iteration-stop"
@@ -279,7 +327,7 @@ workhorse_restart_once() {
   "${DOCKER[@]}" exec "$NAME" test -S /var/lib/forteria/run/workhorse.socket
   step "workhorse-$iteration-pid-after"
   WORKHORSE_AFTER="$("${DOCKER[@]}" exec "$NAME" pgrep -f '^gitlab-workhorse ')"
-  printf '%s\n' "$WORKHORSE_AFTER" > "$TMP/workhorse-after.pid"
+  printf '%s\n' "$WORKHORSE_AFTER" | tee "$TMP/workhorse-after.pid" "$TMP/workhorse-$iteration-after.pid" > /dev/null
   printf 'WORKHORSE_AFTER_PID=%s ITERATION=%s\n' "$WORKHORSE_AFTER" "$iteration"
   [[ -n "$WORKHORSE_BEFORE" && -n "$WORKHORSE_AFTER" && "$WORKHORSE_BEFORE" != "$WORKHORSE_AFTER" ]] || fail "Workhorse did not restart"
   if "${DOCKER[@]}" exec "$NAME" kill -0 "$WORKHORSE_BEFORE" 2>/dev/null; then
@@ -314,7 +362,7 @@ printf 'Stage 1 container: %s\n' "$NAME"
   --env FORTERIA_EXTERNAL_URL="https://127.0.0.1:$PORT" \
   --stop-timeout 45 "$IMAGE" > "$TMP/container-id"
 wait_ready
-[[ "$("${DOCKER[@]}" inspect --format '{{.State.Health.Status}}' "$NAME")" == "healthy" ]] || fail "Docker healthcheck"
+[[ "$DOCKER_HEALTH" == "healthy" ]] || fail "Docker healthcheck"
 pass "all-in-one startup and health/readiness"
 
 ctl user create --username alice > "$TMP/user-a.json"
