@@ -60,6 +60,12 @@ Scope check выполняется сразу после authentication и до 
 
 Namespace paths используют baseline-compatible ASCII subset; Unicode namespace path отклоняется. Username/email/root/full paths и sibling paths уникальны case-insensitively. Максимум 20 ancestors соответствует baseline. Group rename обновляет descendants атомарно, сохраняет immutable repository path и не создаёт redirects: старый logical URL прекращает работать. Parent transfer, nonempty delete, delayed deletion, inherited/member-all endpoints и group shares не реализованы.
 
+### Namespace metadata authorization
+
+Group detail, group list/subgroups/children/descendant search, project create/list/detail/update и project-creation namespace list используют общий authorization-aware DTO builder. Он применяет тот же Go permission service, что и resource reads: batch lookup выполняется один раз для всех ancestors/parent IDs ответа, а фильтрация — независимо для каждого item. Недоступный private ancestor не включается в `ancestors`/`namespace_ancestors`; `ancestors_truncated` или `namespace_ancestors_truncated` сообщает UI только о наличии скрытой части. `parent_id` равен `null` для root и для parent namespace, который actor не может читать. Недоступный `root_namespace_id` omitted. Канонические `full_path`/`path_with_namespace` текущего accessible resource сохраняются для routing.
+
+UI отображает только полученные authorized ancestors отдельными ссылками. Скрытая часть обозначается нейтральным `…` без имени, ID, count или link; текущий group/project остаётся видимым. New project использует тот же AppBreadcrumbs и `namespace_ancestors` выбранного namespace: ancestors являются ссылками, выбранная group — plain text, смена selector обновляет цепочку без повторных unauthorized GET. Контракт проверяется direct nested Guest/Owner, direct project-only Guest, inherited Maintainer, Owner, anonymous/outsider/sibling matrix, encoded/double-encoded paths и bounded query-count assertions в Stage 3B E2E.
+
 ## UI flows
 
 | Flow | Baseline source | Статус | Отличия | Фактическая проверка |
