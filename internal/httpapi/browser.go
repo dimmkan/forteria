@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"forteria.dev/forteria/internal/auth"
 	"forteria.dev/forteria/internal/groups"
+	"forteria.dev/forteria/internal/observability"
 	"forteria.dev/forteria/internal/permissions"
 	"forteria.dev/forteria/internal/projects"
 	"forteria.dev/forteria/internal/repositories"
@@ -28,14 +30,15 @@ type BrowserHandler struct {
 	throttle      *auth.LoginThrottle
 	signupEnabled bool
 	secureCookies bool
+	logger        *slog.Logger
 }
 
 func NewBrowserHandler(users *auth.Service, sessions *auth.SessionService, authenticator *Authenticator, groupStore *groups.Store,
 	projectStore *projects.Store, permissionService *permissions.Service, reader *repositories.Reader, lifecycle *repositories.Lifecycle,
-	signupEnabled, secureCookies bool, externalURL string) *BrowserHandler {
+	signupEnabled, secureCookies bool, externalURL string, logger *slog.Logger) *BrowserHandler {
 	return &BrowserHandler{users: users, sessions: sessions, authenticator: authenticator, groups: groupStore,
 		projects: projectStore, permissions: permissionService, reader: reader, lifecycle: lifecycle, throttle: auth.NewLoginThrottle(),
-		signupEnabled: signupEnabled, secureCookies: secureCookies, externalURL: weburl.NewBuilder(externalURL)}
+		signupEnabled: signupEnabled, secureCookies: secureCookies, externalURL: weburl.NewBuilder(externalURL), logger: logger}
 }
 
 func (h *BrowserHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -47,9 +50,26 @@ func (h *BrowserHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !h.authenticator.AuthorizeRoute(w, r, actor) {
 		return
 	}
-	if r.URL.Path != "/auth/login" && r.URL.Path != "/auth/register" && !h.authenticator.VerifyCSRF(r, actor) {
-		writeAPIError(w, http.StatusForbidden, "403 Invalid CSRF token")
-		return
+	if r.URL.Path != "/auth/login" && r.URL.Path != "/auth/register" {
+		err := h.authenticator.VerifyCSRF(r, actor)
+		if errors.Is(err, auth.ErrInvalidCredentials) {
+			writeAPIError(w, http.StatusForbidden, "403 Invalid CSRF token")
+			return
+		}
+		if err != nil {
+			errorClass, errorDetail := "session_store", "verification_failed"
+			var storeErr *auth.SessionStoreError
+			if errors.As(err, &storeErr) {
+				errorClass, errorDetail = storeErr.Class, storeErr.Detail
+			}
+			h.logger.ErrorContext(r.Context(), "browser CSRF verification failed",
+				"request_id", observability.RequestID(r.Context()),
+				"operation", "session.csrf.verify",
+				"error_class", errorClass,
+				"error_detail", errorDetail)
+			writeAPIError(w, http.StatusServiceUnavailable, "503 CSRF Unavailable")
+			return
+		}
 	}
 	switch {
 	case r.URL.Path == "/auth/config" && r.Method == http.MethodGet:
@@ -186,8 +206,12 @@ func (h *BrowserHandler) csrf(w http.ResponseWriter, r *http.Request, actor *aut
 			return
 		}
 		token, err := h.sessions.NewCSRF(r.Context(), actor.SessionID)
-		if err != nil {
+		if errors.Is(err, auth.ErrInvalidCredentials) {
 			writeAPIError(w, http.StatusUnauthorized, "401 Unauthorized")
+			return
+		}
+		if err != nil {
+			writeAPIError(w, http.StatusServiceUnavailable, "503 CSRF Unavailable")
 			return
 		}
 		h.setCookie(w, auth.PreAuthCookieName, "", time.Unix(1, 0), -1)

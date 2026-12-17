@@ -86,12 +86,12 @@ func repositoryPATReadRoute(requestPath string) bool {
 	return false
 }
 
-func (a *Authenticator) VerifyCSRF(r *http.Request, actor *auth.Actor) bool {
+func (a *Authenticator) VerifyCSRF(r *http.Request, actor *auth.Actor) error {
 	if actor == nil || !actor.Browser || !isMutating(r.Method) {
-		return true
+		return nil
 	}
 	token := r.Header.Get("X-CSRF-Token")
-	return a.sessions.VerifyCSRF(r.Context(), actor.SessionID, token) == nil
+	return a.sessions.VerifyCSRF(r.Context(), actor.SessionID, token)
 }
 
 func isMutating(method string) bool {

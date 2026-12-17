@@ -37,6 +37,8 @@ Baseline: GitLab CE source `19.6.3`, см. [UPSTREAM.md](UPSTREAM.md). Матр�
 
 Browser sessions используют HttpOnly cookie и не принимаются Git HTTP/internal API. Cookie mutations требуют `X-CSRF-Token`; PAT requests его не требуют. Anonymous `/auth/csrf` выдаёт отдельный pre-auth credential без user identity; login/register требуют связанный token, одноразово отзывают credential и возвращают новую authenticated session + CSRF. Registration сразу создаёт authenticated browser session. Query-string PAT/session отклоняются. `next` ограничен локальным path. Production требует Secure cookie, local HTTP возможен только при explicit `FORTERIA_ENV=development` и `FORTERIA_SECURE_COOKIES=false`.
 
+Invalid/missing CSRF сохраняет 403; неожиданный PostgreSQL/driver сбой CSRF verification возвращает generic 503 до resource mutation и пишет request ID, operation, error class/detail без secrets. Контракт проверен unit mapping и real PostgreSQL HTTP integration test с test-only driver fault injection.
+
 ### Route / authentication / scope security policy
 
 | Route / operation | Browser session | `read_repository` PAT | `write_repository` PAT | Anonymous |

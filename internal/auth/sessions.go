@@ -6,9 +6,13 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/base64"
 	"errors"
+	"net"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const (
@@ -26,6 +30,56 @@ type Session struct {
 	ID        int64
 	UserID    int64
 	ExpiresAt time.Time
+}
+
+var ErrSessionStore = errors.New("session store unavailable")
+
+type SessionStoreError struct {
+	Operation string
+	Class     string
+	Detail    string
+}
+
+func (e *SessionStoreError) Error() string {
+	return ErrSessionStore.Error()
+}
+
+func (e *SessionStoreError) Unwrap() error {
+	return ErrSessionStore
+}
+
+func newSessionStoreError(operation string, err error) error {
+	storeErr := &SessionStoreError{Operation: operation, Class: "store", Detail: "query_failed"}
+	var pgErr *pgconn.PgError
+	var netErr net.Error
+	switch {
+	case errors.Is(err, driver.ErrBadConn):
+		storeErr.Class = "driver"
+		storeErr.Detail = "bad_connection"
+	case errors.As(err, &pgErr):
+		storeErr.Class = "postgresql"
+		storeErr.Detail = "sqlstate_" + pgErr.Code
+	case errors.Is(err, context.DeadlineExceeded):
+		storeErr.Class = "timeout"
+		storeErr.Detail = "deadline_exceeded"
+	case errors.Is(err, context.Canceled):
+		storeErr.Class = "canceled"
+		storeErr.Detail = "request_canceled"
+	case errors.As(err, &netErr):
+		storeErr.Class = "network"
+		storeErr.Detail = "network_error"
+		if netErr.Timeout() {
+			storeErr.Detail = "timeout"
+		}
+	}
+	return storeErr
+}
+
+func mapCSRFQueryError(err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrInvalidCredentials
+	}
+	return newSessionStoreError("session.csrf.verify", err)
 }
 
 type SessionService struct {
@@ -122,7 +176,11 @@ func (s *SessionService) ConsumePreAuth(ctx context.Context, token, csrf string)
 	if err != nil {
 		return err
 	}
-	if count, err := result.RowsAffected(); err != nil || count != 1 {
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count != 1 {
 		return ErrInvalidCredentials
 	}
 	return tx.Commit()
@@ -168,7 +226,11 @@ func (s *SessionService) NewCSRF(ctx context.Context, sessionID int64) (string, 
 	if err != nil {
 		return "", err
 	}
-	if count, err := result.RowsAffected(); err != nil || count != 1 {
+	count, err := result.RowsAffected()
+	if err != nil {
+		return "", err
+	}
+	if count != 1 {
 		return "", ErrInvalidCredentials
 	}
 	return token, nil
@@ -183,7 +245,7 @@ func (s *SessionService) VerifyCSRF(ctx context.Context, sessionID int64, token 
 		SELECT csrf_digest FROM browser_sessions
 		WHERE id = $1 AND revoked_at IS NULL AND expires_at > now()`, sessionID).Scan(&stored)
 	if err != nil {
-		return ErrInvalidCredentials
+		return mapCSRFQueryError(err)
 	}
 	digest := sha256.Sum256([]byte(token))
 	if !equalDigest(stored, digest[:]) {
