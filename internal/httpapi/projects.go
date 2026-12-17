@@ -167,7 +167,14 @@ func (h *BrowserHandler) getProject(w http.ResponseWriter, r *http.Request, acto
 		writeAPIError(w, http.StatusNotFound, "404 Project Not Found")
 		return
 	}
-	writeAPIJSON(w, http.StatusOK, h.projectDTO(r, actor, project))
+	project = h.projectDTO(r, actor, project)
+	ancestors, err := h.projects.NamespaceAncestors(r.Context(), project.NamespaceID)
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Project Details Unavailable")
+		return
+	}
+	project.NamespaceAncestors = ancestors
+	writeAPIJSON(w, http.StatusOK, project)
 }
 
 func (h *BrowserHandler) updateProject(w http.ResponseWriter, r *http.Request, actor *auth.Actor, identifier string) {
@@ -196,7 +203,14 @@ func (h *BrowserHandler) updateProject(w http.ResponseWriter, r *http.Request, a
 		writeProjectSettingsError(w, err)
 		return
 	}
-	writeAPIJSON(w, http.StatusOK, h.projectDTO(r, actor, updated))
+	updated = h.projectDTO(r, actor, updated)
+	ancestors, err := h.projects.NamespaceAncestors(r.Context(), updated.NamespaceID)
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Project Details Unavailable")
+		return
+	}
+	updated.NamespaceAncestors = ancestors
+	writeAPIJSON(w, http.StatusOK, updated)
 }
 
 func (h *BrowserHandler) deleteProject(w http.ResponseWriter, r *http.Request, actor *auth.Actor, identifier string) {

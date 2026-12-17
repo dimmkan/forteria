@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -23,6 +24,25 @@ func (h *BrowserHandler) serveGroups(w http.ResponseWriter, r *http.Request, act
 		}
 		return
 	}
+	escapedRemainder := strings.TrimPrefix(r.URL.EscapedPath(), "/api/v4/groups/")
+	if escapedRemainder != "" && !strings.Contains(escapedRemainder, "/") {
+		identifier, err := url.PathUnescape(escapedRemainder)
+		if err != nil {
+			writeAPIError(w, http.StatusNotFound, "404 Group Not Found")
+			return
+		}
+		switch r.Method {
+		case http.MethodGet:
+			h.getGroup(w, r, actor, identifier)
+		case http.MethodPut:
+			h.updateGroup(w, r, actor, identifier)
+		case http.MethodDelete:
+			h.deleteGroup(w, r, actor, identifier)
+		default:
+			writeAPIError(w, http.StatusNotFound, "404 Not Found")
+		}
+		return
+	}
 	remainder := strings.TrimPrefix(r.URL.Path, "/api/v4/groups/")
 	parts := strings.Split(strings.Trim(remainder, "/"), "/")
 	id, err := strconv.ParseInt(parts[0], 10, 64)
@@ -31,12 +51,8 @@ func (h *BrowserHandler) serveGroups(w http.ResponseWriter, r *http.Request, act
 		return
 	}
 	switch {
-	case len(parts) == 1 && r.Method == http.MethodGet:
-		h.getGroup(w, r, actor, id)
-	case len(parts) == 1 && r.Method == http.MethodPut:
-		h.updateGroup(w, r, actor, id)
-	case len(parts) == 1 && r.Method == http.MethodDelete:
-		h.deleteGroup(w, r, actor, id)
+	case len(parts) == 2 && parts[1] == "children" && r.Method == http.MethodGet:
+		h.listGroupChildren(w, r, actor, id)
 	case len(parts) == 2 && parts[1] == "subgroups" && r.Method == http.MethodGet:
 		h.listSubgroups(w, r, actor, id)
 	case len(parts) == 2 && parts[1] == "projects" && r.Method == http.MethodGet:
@@ -107,25 +123,34 @@ func (h *BrowserHandler) createGroup(w http.ResponseWriter, r *http.Request, act
 	writeAPIJSON(w, http.StatusCreated, group)
 }
 
-func (h *BrowserHandler) getGroup(w http.ResponseWriter, r *http.Request, actor *auth.Actor, id int64) {
-	group, ok := h.authorizedGroup(w, r, actor, id, false)
+func (h *BrowserHandler) getGroup(w http.ResponseWriter, r *http.Request, actor *auth.Actor, identifier string) {
+	group, ok := h.authorizedGroupIdentifier(w, r, actor, identifier, false)
 	if !ok {
 		return
 	}
-	role, err := h.permissions.EffectiveGroupRole(r.Context(), actorID(actor), id)
-	if err == nil {
-		group.AccessLevel = role
+	role, err := h.permissions.EffectiveGroupRole(r.Context(), actorID(actor), group.ID)
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Permissions Unavailable")
+		return
 	}
-	subgroups, err := h.groups.List(r.Context(), actorID(actor), true, &id)
-	if err == nil {
-		group.Subgroups = subgroups
+	details, err := h.groups.Details(r.Context(), actorID(actor), group.ID)
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Group Details Unavailable")
+		return
 	}
-	group.Projects = h.accessibleGroupProjects(w, r, actor, id)
+	group.AccessLevel = role
+	group.Ancestors = details.Ancestors
+	group.SubgroupCount = details.SubgroupCount
+	group.ProjectCount = details.ProjectCount
+	group.CanCreateSubgroup = role >= 50
+	group.CanCreateProject = role >= 30
+	group.CanLeaveGroup = details.DirectMember
 	writeAPIJSON(w, http.StatusOK, group)
 }
 
-func (h *BrowserHandler) updateGroup(w http.ResponseWriter, r *http.Request, actor *auth.Actor, id int64) {
-	if _, ok := h.authorizedGroup(w, r, actor, id, true); !ok {
+func (h *BrowserHandler) updateGroup(w http.ResponseWriter, r *http.Request, actor *auth.Actor, identifier string) {
+	group, ok := h.authorizedGroupIdentifier(w, r, actor, identifier, true)
+	if !ok {
 		return
 	}
 	var request struct {
@@ -136,7 +161,7 @@ func (h *BrowserHandler) updateGroup(w http.ResponseWriter, r *http.Request, act
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	group, err := h.groups.Update(r.Context(), id, request.Name, request.Path, request.Visibility)
+	group, err := h.groups.Update(r.Context(), group.ID, request.Name, request.Path, request.Visibility)
 	if err != nil {
 		writeGroupError(w, err)
 		return
@@ -145,15 +170,49 @@ func (h *BrowserHandler) updateGroup(w http.ResponseWriter, r *http.Request, act
 	writeAPIJSON(w, http.StatusOK, group)
 }
 
-func (h *BrowserHandler) deleteGroup(w http.ResponseWriter, r *http.Request, actor *auth.Actor, id int64) {
-	if _, ok := h.authorizedGroup(w, r, actor, id, true); !ok {
+func (h *BrowserHandler) deleteGroup(w http.ResponseWriter, r *http.Request, actor *auth.Actor, identifier string) {
+	group, ok := h.authorizedGroupIdentifier(w, r, actor, identifier, true)
+	if !ok {
 		return
 	}
-	if err := h.groups.Delete(r.Context(), id); err != nil {
+	if err := h.groups.Delete(r.Context(), group.ID); err != nil {
 		writeGroupError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *BrowserHandler) listGroupChildren(w http.ResponseWriter, r *http.Request, actor *auth.Actor, id int64) {
+	if _, ok := h.authorizedGroup(w, r, actor, id, false); !ok {
+		return
+	}
+	page, err := parsePage(r)
+	search := r.URL.Query().Get("search")
+	sort := r.URL.Query().Get("sort")
+	if err != nil || len(search) > 256 || (sort != "" && sort != "name_asc" && sort != "name_desc") {
+		writeAPIError(w, http.StatusBadRequest, "400 Bad Request")
+		return
+	}
+	if sort == "" {
+		sort = "name_asc"
+	}
+	result, err := h.groups.ListChildren(r.Context(), actorID(actor), id, search, sort, page.Number, page.PerPage)
+	if err != nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "503 Group Children Unavailable")
+		return
+	}
+	totalPages := (result.Total + page.PerPage - 1) / page.PerPage
+	w.Header().Set("X-Total", strconv.Itoa(result.Total))
+	w.Header().Set("X-Total-Pages", strconv.Itoa(totalPages))
+	w.Header().Set("X-Page", strconv.Itoa(page.Number))
+	w.Header().Set("X-Per-Page", strconv.Itoa(page.PerPage))
+	if page.Number < totalPages {
+		w.Header().Set("X-Next-Page", strconv.Itoa(page.Number+1))
+	}
+	if page.Number > 1 && result.Total > 0 {
+		w.Header().Set("X-Prev-Page", strconv.Itoa(page.Number-1))
+	}
+	writeAPIJSON(w, http.StatusOK, result.Children)
 }
 
 func (h *BrowserHandler) listSubgroups(w http.ResponseWriter, r *http.Request, actor *auth.Actor, id int64) {
@@ -251,7 +310,7 @@ func (h *BrowserHandler) updateGroupMember(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *BrowserHandler) removeGroupMember(w http.ResponseWriter, r *http.Request, actor *auth.Actor, id int64, rawUserID string) {
-	if _, ok := h.authorizedGroup(w, r, actor, id, true); !ok {
+	if !requireActor(w, actor) {
 		return
 	}
 	userID, err := strconv.ParseInt(rawUserID, 10, 64)
@@ -259,11 +318,27 @@ func (h *BrowserHandler) removeGroupMember(w http.ResponseWriter, r *http.Reques
 		writeAPIError(w, http.StatusNotFound, "404 Member Not Found")
 		return
 	}
+	if _, ok := h.authorizedGroup(w, r, actor, id, actor.UserID != userID); !ok {
+		return
+	}
 	if err := h.groups.RemoveMember(r.Context(), id, userID); err != nil {
 		writeGroupError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *BrowserHandler) authorizedGroupIdentifier(w http.ResponseWriter, r *http.Request, actor *auth.Actor, identifier string, owner bool) (groups.Group, bool) {
+	id, err := strconv.ParseInt(identifier, 10, 64)
+	if err == nil && id > 0 {
+		return h.authorizedGroup(w, r, actor, id, owner)
+	}
+	group, err := h.groups.FindByPath(r.Context(), identifier)
+	if err != nil {
+		writeAPIError(w, http.StatusNotFound, "404 Group Not Found")
+		return groups.Group{}, false
+	}
+	return h.authorizedGroup(w, r, actor, group.ID, owner)
 }
 
 func (h *BrowserHandler) authorizedGroup(w http.ResponseWriter, r *http.Request, actor *auth.Actor, id int64, owner bool) (groups.Group, bool) {

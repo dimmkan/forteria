@@ -22,21 +22,27 @@ var (
 )
 
 type Group struct {
-	ID          int64     `json:"id"`
-	ParentID    *int64    `json:"parent_id"`
-	Name        string    `json:"name"`
-	Path        string    `json:"path"`
-	FullPath    string    `json:"full_path"`
-	FullName    string    `json:"full_name"`
-	Description string    `json:"description"`
-	Visibility  string    `json:"visibility"`
-	Depth       int       `json:"depth"`
-	WebURL      string    `json:"web_url"`
-	AccessLevel int       `json:"access_level,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
-	Projects    []Project `json:"projects,omitempty"`
-	Subgroups   []Group   `json:"subgroups,omitempty"`
+	ID                int64      `json:"id"`
+	ParentID          *int64     `json:"parent_id"`
+	Name              string     `json:"name"`
+	Path              string     `json:"path"`
+	FullPath          string     `json:"full_path"`
+	FullName          string     `json:"full_name"`
+	Description       string     `json:"description"`
+	Visibility        string     `json:"visibility"`
+	Depth             int        `json:"depth"`
+	WebURL            string     `json:"web_url"`
+	AccessLevel       int        `json:"access_level,omitempty"`
+	SubgroupCount     int        `json:"subgroup_count"`
+	ProjectCount      int        `json:"project_count"`
+	CanCreateSubgroup bool       `json:"can_create_subgroup"`
+	CanCreateProject  bool       `json:"can_create_project"`
+	CanLeaveGroup     bool       `json:"can_leave_group"`
+	Ancestors         []Ancestor `json:"ancestors"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
+	Projects          []Project  `json:"projects,omitempty"`
+	Subgroups         []Group    `json:"subgroups,omitempty"`
 }
 
 type Project struct {
@@ -268,11 +274,11 @@ func (s *Store) Update(ctx context.Context, id int64, name, path, visibility *st
 		)
 		SELECT EXISTS(
 		  SELECT 1 FROM namespaces n JOIN descendants d ON d.id = n.id
-		  WHERE CASE n.visibility WHEN 'public' THEN 0 WHEN 'internal' THEN 10 ELSE 20 END >
+		  WHERE CASE n.visibility WHEN 'public' THEN 0 WHEN 'internal' THEN 10 ELSE 20 END <
 		        CASE $2 WHEN 'public' THEN 0 WHEN 'internal' THEN 10 ELSE 20 END
 		) OR EXISTS(
 		  SELECT 1 FROM projects p JOIN descendants d ON d.id = p.namespace_id WHERE
-		  CASE p.visibility WHEN 'public' THEN 0 WHEN 'internal' THEN 10 ELSE 20 END >
+		  CASE p.visibility WHEN 'public' THEN 0 WHEN 'internal' THEN 10 ELSE 20 END <
 		  CASE $2 WHEN 'public' THEN 0 WHEN 'internal' THEN 10 ELSE 20 END
 		)`, id, newVisibility).Scan(&incompatible); err != nil {
 		return Group{}, err
