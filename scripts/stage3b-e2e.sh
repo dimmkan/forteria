@@ -284,14 +284,14 @@ done
 [[ "$(call nestedguest GET /api/v4/groups/epd%2Fsecret-parent '' "$TMP/encoded-secret-parent.json")" == 404 ]] || fail "encoded private parent"
 [[ "$(call nestedguest GET /api/v4/groups/epd%252Fsecret-parent '' "$TMP/double-encoded-secret-parent.json")" == 404 ]] || fail "double encoded private parent"
 [[ "$(call nestedguest GET /api/v4/groups/epd%2Fsecret-parent%2Fsecret-child '' "$TMP/encoded-secret-child.json")" == 200 ]] || fail "encoded accessible child"
-python - "$TMP" "$EVIDENCE_NATIVE" "$ROOT_ID" "$SECRET_PARENT_ID" "$SECRET_CHILD_ID" "$SECRET_PROJECT_ID" "$AGENTS_ID" "$ADAPTERS_ID" "$AGENTS_PROJECT_ID" <<'PY'
+python - "$TMP" "$EVIDENCE_NATIVE" "$ROOT_ID" "$SECRET_PARENT_ID" "$SECRET_CHILD_ID" "$SECRET_PROJECT_ID" "$AGENTS_ID" "$ADAPTERS_ID" "$AGENTS_PROJECT_ID" "$SIBLING_ID" <<'PY'
 import json
 from pathlib import Path
 import sys
 
 tmp = Path(sys.argv[1])
 evidence = Path(sys.argv[2])
-root_id, parent_id, child_id, project_id, agents_id, adapters_id, agents_project_id = map(int, sys.argv[3:])
+root_id, parent_id, child_id, project_id, agents_id, adapters_id, agents_project_id, sibling_id = map(int, sys.argv[3:])
 load = lambda name: json.loads((tmp / name).read_text())
 checks = []
 def check(name, condition):
@@ -303,9 +303,9 @@ check("nested Guest parent_id is null", nested.get("parent_id") is None)
 check("nested Guest truncation is explicit", nested["ancestors_truncated"] is True)
 check("nested Guest canonical full_path is preserved", nested["full_path"] == "epd/secret-parent/secret-child")
 nestedowner = load("nestedowner-child.json")
-check("nested Owner sees every ancestor", [a["id"] for a in nestedowner["ancestors"]] == [root_id, parent_id])
-check("nested Owner keeps readable parent_id", nestedowner.get("parent_id") == parent_id)
-check("nested Owner has no truncation", nestedowner.get("ancestors_truncated", False) is False)
+check("nested Owner sees only independently readable ancestors", [a["id"] for a in nestedowner["ancestors"]] == [root_id])
+check("nested Owner unauthorized parent_id is null", nestedowner.get("parent_id") is None)
+check("nested Owner truncation is explicit", nestedowner.get("ancestors_truncated", False) is True)
 owner = load("owner-secret-child.json")
 check("Owner sees every ancestor", [a["id"] for a in owner["ancestors"]] == [root_id, parent_id])
 check("Owner keeps readable parent_id", owner.get("parent_id") == parent_id)
@@ -345,7 +345,7 @@ for actor in ("anonymous", "outsider", "siblingowner"):
     check(f"{actor} search and counts hide private nodes", rows == [] and "x-total: 0" in actor_headers and "x-next-page:" not in actor_headers)
 children = load("readable-parent-children.json")
 check("accessible children preserve readable parent IDs", all(row.get("parent_id") == agents_id for row in children))
-check("accessible direct children are unchanged", {row["id"] for row in children} == {adapters_id, agents_project_id})
+check("accessible direct children are unchanged", {row["id"] for row in children} == {adapters_id, agents_project_id, sibling_id})
 namespaces = load("nestedowner-namespaces.json")
 selected = [n for n in namespaces if n["id"] == child_id]
 check("New project namespace remains selectable", len(selected) == 1)
