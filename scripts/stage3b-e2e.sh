@@ -144,7 +144,7 @@ pat_call() {
 }
 
 step users-hierarchy-projects
-for user in owner developer reporter outsider; do register "$user"; done
+for user in owner developer reporter outsider nestedguest nestedowner projectguest siblingowner inherited; do register "$user"; done
 OWNER_ID="$(json_number id < "$TMP/owner.login.json")"
 REPORTER_ID="$(json_number id < "$TMP/reporter.login.json")"
 [[ "$(call owner POST /api/v4/groups '{"name":"EPD","path":"epd","visibility":"public"}' "$TMP/root.json")" == 201 ]] || fail "root group"
@@ -163,15 +163,24 @@ ADAPTERS_ID="$(json_number id < "$TMP/adapters.json")"
 SIBLING_ID="$(json_number id < "$TMP/sibling.json")"
 [[ "$(create_group "$AGENTS_ID" Private private-sub private "$TMP/private.json")" == 201 ]] || fail "private"
 PRIVATE_ID="$(json_number id < "$TMP/private.json")"
+[[ "$(create_group "$ROOT_ID" 'Secret Parent' secret-parent private "$TMP/secret-parent.json")" == 201 ]] || fail "secret parent"
+SECRET_PARENT_ID="$(json_number id < "$TMP/secret-parent.json")"
+[[ "$(create_group "$SECRET_PARENT_ID" 'Secret Child' secret-child private "$TMP/secret-child.json")" == 201 ]] || fail "secret child"
+SECRET_CHILD_ID="$(json_number id < "$TMP/secret-child.json")"
 [[ "$(create_group "$ROOT_ID" Paging paging public "$TMP/paging.json")" == 201 ]] || fail "paging"
 PAGING_ID="$(json_number id < "$TMP/paging.json")"
 for index in $(seq -w 0 20); do
   [[ "$(create_group "$PAGING_ID" "Page $index" "page-$index" public "$TMP/page-$index.json")" == 201 ]] || fail "page $index"
 done
-for role_user in developer:30 reporter:20; do
+for role_user in developer:30 reporter:20 inherited:40; do
   user="${role_user%%:*}"; role="${role_user##*:}"
   [[ "$(call owner POST /api/v4/groups/$ROOT_ID/members '{"username":"'$user'","access_level":'$role'}' "$TMP/member-$user.json")" == 201 ]] || fail "member $user"
 done
+for role_user in nestedguest:10 nestedowner:50; do
+  user="${role_user%%:*}"; role="${role_user##*:}"
+  [[ "$(call owner POST /api/v4/groups/$SECRET_CHILD_ID/members '{"username":"'$user'","access_level":'$role'}' "$TMP/member-$user.json")" == 201 ]] || fail "member $user"
+done
+[[ "$(call owner POST /api/v4/groups/$SIBLING_ID/members '{"username":"siblingowner","access_level":50}' "$TMP/member-siblingowner.json")" == 201 ]] || fail "member siblingowner"
 create_project() {
   local namespace="$1" name="$2" path="$3" visibility="$4" output="$5" body
   printf -v body '{"namespace_id":%s,"name":"%s","path":"%s","visibility":"%s"}' \
@@ -181,10 +190,14 @@ create_project() {
 [[ "$(create_project "$ROOT_ID" 'Root repository' root-repo public "$TMP/root-repo.json")" == 201 ]] || fail "root repo"
 ROOT_PROJECT_ID="$(json_number id < "$TMP/root-repo.json")"
 [[ "$(create_project "$AGENTS_ID" 'Agents repository' agents-repo public "$TMP/agents-repo.json")" == 201 ]] || fail "agents repo"
+AGENTS_PROJECT_ID="$(json_number id < "$TMP/agents-repo.json")"
 [[ "$(create_project "$ADAPTERS_ID" 'Adapters repository' adapters-repo public "$TMP/adapters-repo.json")" == 201 ]] || fail "adapters repo"
 ADAPTERS_PROJECT_ID="$(json_number id < "$TMP/adapters-repo.json")"
 [[ "$(create_project "$SIBLING_ID" 'Sibling repository' sibling-repo public "$TMP/sibling-repo.json")" == 201 ]] || fail "sibling repo"
 [[ "$(create_project "$PRIVATE_ID" 'Private repository' private-repo private "$TMP/private-repo.json")" == 201 ]] || fail "private repo"
+[[ "$(create_project "$SECRET_CHILD_ID" 'Secret repository' secret-repo private "$TMP/secret-repo.json")" == 201 ]] || fail "secret repo"
+SECRET_PROJECT_ID="$(json_number id < "$TMP/secret-repo.json")"
+[[ "$(call owner POST /api/v4/projects/$SECRET_PROJECT_ID/members '{"username":"projectguest","access_level":10}' "$TMP/member-projectguest.json")" == 201 ]] || fail "direct project member"
 pass "multi-level and sibling hierarchy with real Gitaly projects"
 
 step real-git-repository
@@ -246,8 +259,170 @@ python -c 'import json,sys; assert json.load(sys.stdin)["http_url_to_repo"] == "
 [[ "$(call outsider GET "/api/v4/projects/$ADAPTERS_PROJECT_ID/repository/tree?ref=refs/review-hidden/secret" '' "$TMP/arbitrary-ref.json")" == 404 ]] || fail "arbitrary ref rejection"
 pass "path DTO, privacy, sorting, pagination, role/PAT denial, last Owner and negative controls"
 
+step partial-namespace-authorization
+[[ "$(call nestedguest GET /api/v4/groups/$SECRET_PARENT_ID '' "$TMP/nested-parent-denied.json")" == 404 ]] || fail "nested Guest parent must be hidden"
+[[ "$(call nestedguest GET /api/v4/groups/$SECRET_CHILD_ID '' "$TMP/nested-child.json")" == 200 ]] || fail "nested Guest child read"
+[[ "$(call nestedowner GET /api/v4/groups/$SECRET_PARENT_ID '' "$TMP/nestedowner-parent-denied.json")" == 404 ]] || fail "direct child Owner must not inherit upwards"
+[[ "$(call nestedowner GET /api/v4/groups/$SECRET_CHILD_ID '' "$TMP/nestedowner-child.json")" == 200 ]] || fail "nested Owner child read"
+[[ "$(call owner GET /api/v4/groups/$SECRET_CHILD_ID '' "$TMP/owner-secret-child.json")" == 200 ]] || fail "fully authorized child read"
+[[ "$(call inherited GET /api/v4/groups/$SECRET_CHILD_ID '' "$TMP/inherited-secret-child.json")" == 200 ]] || fail "inherited Maintainer child read"
+[[ "$(call projectguest GET /api/v4/projects/$SECRET_PROJECT_ID '' "$TMP/projectguest-secret.json")" == 200 ]] || fail "direct project read"
+[[ "$(call projectguest GET '/api/v4/projects?per_page=100' '' "$TMP/projectguest-projects.json")" == 200 ]] || fail "direct project list"
+[[ "$(call nestedguest GET /api/v4/groups '' "$TMP/nestedguest-groups.json")" == 200 ]] || fail "nested Guest group list"
+[[ "$(call nestedowner GET /api/v4/namespaces '' "$TMP/nestedowner-namespaces.json")" == 200 ]] || fail "nested Owner namespaces"
+call_get_headers() {
+  local user="$1" url="$2" output="$3" headers="$4"
+  local args=(--disable --silent --show-error -D "$headers" --output "$output" --write-out '%{http_code}')
+  if [[ "$user" != anonymous ]]; then args+=(-b "$TMP/$user.cookies"); fi
+  curl "${args[@]}" "$BASE$url"
+}
+[[ "$(call_get_headers projectguest "/api/v4/groups/$ROOT_ID/children?search=Secret%20repository&per_page=100" "$TMP/projectguest-search.json" "$TMP/projectguest-search.headers")" == 200 ]] || fail "project member descendant search"
+for actor in anonymous outsider siblingowner; do
+  [[ "$(call_get_headers "$actor" "/api/v4/groups/$ROOT_ID/children?search=Secret%20repository&per_page=100" "$TMP/$actor-secret-search.json" "$TMP/$actor-secret-search.headers")" == 200 ]] || fail "$actor secret search"
+done
+[[ "$(call outsider GET "/api/v4/groups/$AGENTS_ID/children?per_page=100" '' "$TMP/readable-parent-children.json")" == 200 ]] || fail "readable parent IDs"
+[[ "$(call nestedguest GET /api/v4/groups/epd%2Fsecret-parent '' "$TMP/encoded-secret-parent.json")" == 404 ]] || fail "encoded private parent"
+[[ "$(call nestedguest GET /api/v4/groups/epd%252Fsecret-parent '' "$TMP/double-encoded-secret-parent.json")" == 404 ]] || fail "double encoded private parent"
+[[ "$(call nestedguest GET /api/v4/groups/epd%2Fsecret-parent%2Fsecret-child '' "$TMP/encoded-secret-child.json")" == 200 ]] || fail "encoded accessible child"
+python - "$TMP" "$EVIDENCE" "$ROOT_ID" "$SECRET_PARENT_ID" "$SECRET_CHILD_ID" "$SECRET_PROJECT_ID" "$AGENTS_ID" "$ADAPTERS_ID" "$AGENTS_PROJECT_ID" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+tmp = Path(sys.argv[1])
+evidence = Path(sys.argv[2])
+root_id, parent_id, child_id, project_id, agents_id, adapters_id, agents_project_id = map(int, sys.argv[3:])
+load = lambda name: json.loads((tmp / name).read_text())
+checks = []
+def check(name, condition):
+    checks.append({"name": name, "pass": bool(condition)})
+
+nested = load("nested-child.json")
+check("nested Guest keeps only public root ancestor", [a["id"] for a in nested["ancestors"]] == [root_id])
+check("nested Guest parent_id is null", nested.get("parent_id") is None)
+check("nested Guest truncation is explicit", nested["ancestors_truncated"] is True)
+check("nested Guest canonical full_path is preserved", nested["full_path"] == "epd/secret-parent/secret-child")
+nestedowner = load("nestedowner-child.json")
+check("nested Owner sees every ancestor", [a["id"] for a in nestedowner["ancestors"]] == [root_id, parent_id])
+check("nested Owner keeps readable parent_id", nestedowner.get("parent_id") == parent_id)
+check("nested Owner has no truncation", nestedowner.get("ancestors_truncated", False) is False)
+owner = load("owner-secret-child.json")
+check("Owner sees every ancestor", [a["id"] for a in owner["ancestors"]] == [root_id, parent_id])
+check("Owner keeps readable parent_id", owner.get("parent_id") == parent_id)
+check("Owner has no truncation", owner.get("ancestors_truncated", False) is False)
+inherited = load("inherited-secret-child.json")
+check("inherited Maintainer role is preserved", inherited["access_level"] == 40)
+check("inherited Maintainer can create project", inherited["can_create_project"] is True)
+check("inherited Maintainer cannot create subgroup", inherited["can_create_subgroup"] is False)
+check("inherited Maintainer cannot leave as direct member", inherited["can_leave_group"] is False)
+check("inherited Maintainer sees every ancestor", [a["id"] for a in inherited["ancestors"]] == [root_id, parent_id])
+project = load("projectguest-secret.json")
+check("project-only Guest sees only public root", [a["id"] for a in project["namespace_ancestors"]] == [root_id])
+check("project-only Guest truncation is explicit", project["namespace_ancestors_truncated"] is True)
+check("project canonical path is preserved", project["path_with_namespace"] == "epd/secret-parent/secret-child/secret-repo")
+check("project readable root ID is preserved", project.get("root_namespace_id") == root_id)
+projects = load("projectguest-projects.json")
+listed = [p for p in projects if p["id"] == project_id]
+check("project list retains accessible project", len(listed) == 1)
+check("project list filters namespace ancestors", bool(listed) and [a["id"] for a in listed[0]["namespace_ancestors"]] == [root_id])
+check("project list has no unauthorized ancestor IDs", all(a["id"] not in (parent_id, child_id) for p in projects for a in p.get("namespace_ancestors", [])))
+check("project list omits unauthorized root IDs", all(p.get("root_namespace_id") not in (parent_id, child_id) for p in projects))
+groups = load("nestedguest-groups.json")
+child_rows = [g for g in groups if g["id"] == child_id]
+check("group list retains direct child membership", len(child_rows) == 1)
+check("group list hides unauthorized parent_id", bool(child_rows) and child_rows[0].get("parent_id") is None)
+check("group list omits unauthorized parent row", all(g["id"] != parent_id for g in groups))
+search = load("projectguest-search.json")
+matches = [row for row in search if row["is_match"]]
+headers = (tmp / "projectguest-search.headers").read_text().lower()
+check("descendant search has one bounded match and count", len(matches) == 1 and matches[0]["id"] == project_id and "x-total: 1" in headers and "x-next-page:" not in headers)
+check("descendant match parent_id is null", len(matches) == 1 and matches[0].get("parent_id") is None)
+check("descendant search omits private group nodes", all(not (row["kind"] == "group" and row["id"] in (parent_id, child_id)) for row in search))
+check("descendant search hides every unauthorized parent_id", all(row.get("parent_id") not in (parent_id, child_id) for row in search))
+for actor in ("anonymous", "outsider", "siblingowner"):
+    rows = load(f"{actor}-secret-search.json")
+    actor_headers = (tmp / f"{actor}-secret-search.headers").read_text().lower()
+    check(f"{actor} search and counts hide private nodes", rows == [] and "x-total: 0" in actor_headers and "x-next-page:" not in actor_headers)
+children = load("readable-parent-children.json")
+check("accessible children preserve readable parent IDs", all(row.get("parent_id") == agents_id for row in children))
+check("accessible direct children are unchanged", {row["id"] for row in children} == {adapters_id, agents_project_id})
+namespaces = load("nestedowner-namespaces.json")
+selected = [n for n in namespaces if n["id"] == child_id]
+check("New project namespace remains selectable", len(selected) == 1)
+check("New project namespace filters unauthorized ancestors", bool(selected) and [a["id"] for a in selected[0]["namespace_ancestors"]] == [root_id, child_id])
+check("New project namespace marks the hidden parent", bool(selected) and selected[0]["namespace_ancestors_truncated"] is True)
+summary = {"passed": sum(c["pass"] for c in checks), "failed": sum(not c["pass"] for c in checks), "results": checks}
+(evidence / "partial-namespace-api.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
+print(f"PARTIAL_NAMESPACE_API={summary['passed']}/{len(checks)}")
+if summary["failed"] or len(checks) != 38:
+    raise SystemExit(json.dumps(summary, ensure_ascii=False))
+PY
+cp "$TMP/nested-child.json" "$TMP/projectguest-secret.json" "$TMP/projectguest-search.json" "$EVIDENCE/"
+pass "38/38 partial namespace API controls plus encoded paths and last Owner protection"
+
+step bounded-metadata-queries
+QUERY_STARTED="$(date -u +%Y-%m-%dT%H:%M:%S.%NZ)"
+docker exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -v ON_ERROR_STOP=1 \
+  -c "ALTER SYSTEM SET log_min_duration_statement = 0; SELECT pg_reload_conf();" > "$TMP/query-logging-on.log"
+sleep 1
+[[ "$(call nestedguest GET /api/v4/groups/$SECRET_CHILD_ID '' "$TMP/query-group.json")" == 200 ]] || fail "query count group detail"
+[[ "$(call projectguest GET "/api/v4/groups/$ROOT_ID/children?search=Secret%20repository&per_page=100" '' "$TMP/query-search.json")" == 200 ]] || fail "query count descendant search"
+[[ "$(call projectguest GET /api/v4/projects/$SECRET_PROJECT_ID '' "$TMP/query-project.json")" == 200 ]] || fail "query count project detail"
+[[ "$(call projectguest GET '/api/v4/projects?per_page=100' '' "$TMP/query-projects.json")" == 200 ]] || fail "query count project list"
+docker logs --since "$QUERY_STARTED" "$NAME" > "$EVIDENCE/metadata-queries.log" 2>&1
+docker exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -v ON_ERROR_STOP=1 \
+  -c "ALTER SYSTEM RESET log_min_duration_statement; SELECT pg_reload_conf();" > "$TMP/query-logging-off.log"
+python - "$EVIDENCE/metadata-queries.log" "$EVIDENCE/metadata-query-count.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+text = Path(sys.argv[1]).read_text()
+counts = {
+    "requests": 4,
+    "readable_group_metadata_queries": text.count("readable-group-metadata"),
+    "namespace_ancestor_queries": text.count("namespace-ancestors"),
+    "effective_project_role_batch_queries": text.count("effective-project-roles"),
+}
+counts["pass"] = counts["readable_group_metadata_queries"] == 4 and counts["namespace_ancestor_queries"] == 2 and counts["effective_project_role_batch_queries"] == 1
+Path(sys.argv[2]).write_text(json.dumps(counts, indent=2) + "\n")
+print(json.dumps(counts, sort_keys=True))
+if not counts["pass"]:
+    raise SystemExit(1)
+PY
+pass "one batched metadata permission query per response without ancestor/row N+1"
+
 step browser-acceptance
-python -c 'import json,sys; json.dump({"root_id":'$ROOT_ID',"agents_id":'$AGENTS_ID',"root_path":"epd","agents_path":"epd/agents","adapters_path":"epd/agents/adapters","sibling_path":"epd/agents/sibling","private_path":"epd/agents/private-sub","paging_path":"epd/paging","project_path":"epd/root-repo","adapters_project_path":"epd/agents/adapters/adapters-repo","owner":"owner","developer":"developer","reporter":"reporter","disabled_url":"'$DISABLED_BASE'"}, open(sys.argv[1], "w"))' "$TMP/stage3b-fixture.json"
+python - "$TMP/stage3b-fixture.json" "$ROOT_ID" "$AGENTS_ID" "$ADAPTERS_ID" "$SECRET_PARENT_ID" "$SECRET_CHILD_ID" "$SECRET_PROJECT_ID" "$DISABLED_BASE" <<'PY'
+import json
+import sys
+root_id, agents_id, adapters_id, parent_id, child_id, project_id = map(int, sys.argv[2:8])
+json.dump({
+    "root_id": root_id,
+    "agents_id": agents_id,
+    "adapters_id": adapters_id,
+    "secret_parent_id": parent_id,
+    "secret_child_id": child_id,
+    "secret_project_id": project_id,
+    "root_path": "epd",
+    "agents_path": "epd/agents",
+    "adapters_path": "epd/agents/adapters",
+    "sibling_path": "epd/agents/sibling",
+    "private_path": "epd/agents/private-sub",
+    "secret_parent_path": "epd/secret-parent",
+    "secret_child_path": "epd/secret-parent/secret-child",
+    "secret_project_path": "epd/secret-parent/secret-child/secret-repo",
+    "paging_path": "epd/paging",
+    "project_path": "epd/root-repo",
+    "adapters_project_path": "epd/agents/adapters/adapters-repo",
+    "owner": "owner",
+    "developer": "developer",
+    "reporter": "reporter",
+    "nestedguest": "nestedguest",
+    "nestedowner": "nestedowner",
+    "projectguest": "projectguest",
+    "disabled_url": sys.argv[8],
+}, open(sys.argv[1], "w"))
+PY
 chmod 600 "$TMP/stage3b-fixture.json"
 set -o pipefail
 FORTERIA_BASE_URL="$BASE" FORTERIA_TARGET_ROLE=general \
@@ -256,7 +431,7 @@ FORTERIA_BASE_URL="$BASE" FORTERIA_TARGET_ROLE=general \
   FORTERIA_STAGE3B_FIXTURE="$TMP/stage3b-fixture.json" \
   FORTERIA_STAGE3B_EVIDENCE="$EVIDENCE_NATIVE" STAGE3B_PASSWORD="$TEST_PASSWORD" \
   npm --prefix "$ROOT_NATIVE/web" run test:browser:stage3b 2>&1 | tee "$EVIDENCE/playwright.log"
-grep -Eq '(^|[[:space:]])4 passed([[:space:]]|$)' "$EVIDENCE/playwright.log" || fail "Stage 3B browser suite did not report 4 passed"
+grep -Eq '(^|[[:space:]])5 passed([[:space:]]|$)' "$EVIDENCE/playwright.log" || fail "Stage 3B browser suite did not report 5 passed"
 printf 'STAGE3B_RESULT=PASS\nRUN_ID=%s\nIMAGE=%s\nREVISION=%s\nCONTAINER=%s\nDISABLED_CONTAINER=%s\nEVIDENCE=%s\n' \
   "$RUN_ID" "$IMAGE" "$ACTUAL_REVISION" "$NAME" "$DISABLED_NAME" "$EVIDENCE" | tee "$EVIDENCE/result.txt"
 pass "production browser acceptance and screenshots"

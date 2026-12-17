@@ -8,17 +8,27 @@ const fixture = JSON.parse(
 ) as {
   root_id: number;
   agents_id: number;
+  adapters_id: number;
+  secret_parent_id: number;
+  secret_child_id: number;
+  secret_project_id: number;
   root_path: string;
   agents_path: string;
   adapters_path: string;
   sibling_path: string;
   private_path: string;
+  secret_parent_path: string;
+  secret_child_path: string;
+  secret_project_path: string;
   paging_path: string;
   project_path: string;
   adapters_project_path: string;
   owner: string;
   developer: string;
   reporter: string;
+  nestedguest: string;
+  nestedowner: string;
+  projectguest: string;
   disabled_url: string;
 };
 const password = process.env.STAGE3B_PASSWORD!;
@@ -437,6 +447,156 @@ test("role-aware controls, mobile drawer and leave group remain functional", asy
     .getByRole("button", { name: "Покинуть группу", exact: true })
     .click();
   await expect(page).toHaveURL(/\/groups$/);
+  expect(errors).toEqual([]);
+  expect(failed).toEqual([]);
+});
+
+test("partial namespace chains stay safe and New project crumbs follow selection", async ({
+  page,
+}) => {
+  const { errors, failed } = watch(page);
+  const unauthorizedRequests: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === `/api/v4/groups/${fixture.secret_parent_id}`)
+      unauthorizedRequests.push(request.url());
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
+  await login(page, fixture.nestedguest);
+  await page.goto(`/groups/${fixture.secret_child_path}`);
+  const groupCrumbs = page.getByRole("navigation", {
+    name: "Хлебные крошки",
+  });
+  await expect(
+    groupCrumbs.getByRole("link", { name: "EPD", exact: true }),
+  ).toHaveAttribute("href", `/groups/${fixture.root_path}`);
+  await expect(
+    groupCrumbs.getByRole("link", { name: "Secret Parent", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    groupCrumbs.getByText("Secret Parent", { exact: true }),
+  ).toHaveCount(0);
+  await expect(groupCrumbs.getByText("…", { exact: true })).toBeVisible();
+  await expect(
+    groupCrumbs.getByText("Secret Child", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    groupCrumbs.getByRole("link", { name: "Secret Child", exact: true }),
+  ).toHaveCount(0);
+  await screenshot(page, "partial-access-group-1440");
+  expect(unauthorizedRequests).toEqual([]);
+
+  await logout(page);
+  await login(page, fixture.projectguest);
+  await page.goto(`/${fixture.secret_project_path}`);
+  const projectCrumbs = page.getByRole("navigation", {
+    name: "Навигация по проекту",
+  });
+  await expect(
+    projectCrumbs.getByRole("link", { name: "EPD", exact: true }),
+  ).toBeVisible();
+  await expect(projectCrumbs.getByText("…", { exact: true })).toBeVisible();
+  await expect(
+    projectCrumbs.getByRole("link", { name: "Secret Parent", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    projectCrumbs.getByRole("link", { name: "Secret Child", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    projectCrumbs.getByText("Secret repository", { exact: true }),
+  ).toBeVisible();
+  await screenshot(page, "partial-access-project-1440");
+  expect(unauthorizedRequests).toEqual([]);
+
+  await logout(page);
+  await login(page, fixture.nestedowner);
+  await page.goto(`/groups/${fixture.secret_child_path}`);
+  await page.getByTestId("new-project-button").click();
+  await expect(page.getByTestId("project-namespace-selector")).toHaveValue(
+    String(fixture.secret_child_id),
+  );
+  const partialCreateCrumbs = page.getByRole("navigation", {
+    name: "Хлебные крошки",
+  });
+  await expect(
+    partialCreateCrumbs.getByRole("link", { name: "EPD", exact: true }),
+  ).toBeVisible();
+  await expect(
+    partialCreateCrumbs.getByText("…", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    partialCreateCrumbs.getByText("Secret Parent", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    partialCreateCrumbs.getByText("Secret Child", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    partialCreateCrumbs.getByRole("link", {
+      name: "Secret Child",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await screenshot(page, "project-create-nested-partial-1440");
+  await page.getByLabel("Название проекта").fill("Partial nested repository");
+  await page.getByLabel("Путь проекта").fill("partial-nested-repository");
+  await page
+    .getByRole("button", { name: "Создать проект", exact: true })
+    .click();
+  await expect(page.getByText("Состояние репозитория: ready.")).toBeVisible();
+  expect(unauthorizedRequests).toEqual([]);
+
+  await logout(page);
+  await login(page, fixture.owner);
+  await page.goto(`/projects/new?namespace_id=${fixture.adapters_id}`);
+  await expect(page.getByTestId("project-namespace-selector")).toHaveValue(
+    String(fixture.adapters_id),
+  );
+  const createCrumbs = page.getByRole("navigation", {
+    name: "Хлебные крошки",
+  });
+  await expect(
+    createCrumbs.getByRole("link", { name: "EPD", exact: true }),
+  ).toHaveAttribute("href", `/groups/${fixture.root_path}`);
+  await expect(
+    createCrumbs.getByRole("link", { name: "Agents", exact: true }),
+  ).toHaveAttribute("href", `/groups/${fixture.agents_path}`);
+  await expect(
+    createCrumbs.getByText("Adapters", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    createCrumbs.getByRole("link", { name: "Adapters", exact: true }),
+  ).toHaveCount(0);
+  await expect(createCrumbs.getByText("…", { exact: true })).toHaveCount(0);
+  await expect(
+    createCrumbs.getByRole("link", { name: fixture.agents_path, exact: true }),
+  ).toHaveCount(0);
+  await screenshot(page, "project-create-nested-fully-authorized-1440");
+
+  await page
+    .getByTestId("project-namespace-selector")
+    .selectOption(String(fixture.root_id));
+  await expect(createCrumbs.getByText("EPD", { exact: true })).toBeVisible();
+  await expect(
+    createCrumbs.getByRole("link", { name: "EPD", exact: true }),
+  ).toHaveCount(0);
+  await expect(createCrumbs.getByText("Agents", { exact: true })).toHaveCount(
+    0,
+  );
+  await screenshot(page, "project-create-root-selector-1440");
+
+  await page
+    .getByTestId("project-namespace-selector")
+    .selectOption(String(fixture.agents_id));
+  await expect(
+    createCrumbs.getByRole("link", { name: "EPD", exact: true }),
+  ).toBeVisible();
+  await expect(createCrumbs.getByText("Agents", { exact: true })).toBeVisible();
+  await expect(
+    createCrumbs.getByRole("link", { name: "Agents", exact: true }),
+  ).toHaveCount(0);
+  await screenshot(page, "project-create-nested-selector-1440");
+  expect(unauthorizedRequests).toEqual([]);
   expect(errors).toEqual([]);
   expect(failed).toEqual([]);
 });
