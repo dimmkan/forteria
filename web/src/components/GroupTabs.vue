@@ -69,6 +69,7 @@ import { computed, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import type { Group } from "../api";
 import { api } from "../api";
+import { ancestorBreadcrumbs } from "../breadcrumbs";
 import { useAuthStore } from "../stores/auth";
 import { groupRoot, resourceInitials, visibilityLabel } from "../group";
 import AppBreadcrumbs, { type BreadcrumbItem } from "./AppBreadcrumbs.vue";
@@ -93,10 +94,10 @@ const visibilityIcon = computed(() =>
 const visibilityText = computed(() => visibilityLabel(props.group.visibility));
 const breadcrumbs = computed<BreadcrumbItem[]>(() => [
   { text: "Группы", to: "/groups" },
-  ...props.group.ancestors.map((ancestor) => ({
-    text: ancestor.name,
-    to: groupRoot(ancestor.full_path),
-  })),
+  ...ancestorBreadcrumbs(
+    props.group.ancestors,
+    props.group.ancestors_truncated ?? false,
+  ),
   { text: props.group.name },
 ]);
 

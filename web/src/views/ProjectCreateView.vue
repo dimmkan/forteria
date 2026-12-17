@@ -103,6 +103,7 @@ import BaseAlert from "../components/BaseAlert.vue";
 import BaseButton from "../components/BaseButton.vue";
 import BaseInput from "../components/BaseInput.vue";
 import { api, jsonBody, type Namespace, type Project } from "../api";
+import { ancestorBreadcrumbs } from "../breadcrumbs";
 import { groupRoot } from "../group";
 
 const route = useRoute();
@@ -124,13 +125,24 @@ const cancelDestination = computed(() =>
     ? groupRoot(selectedNamespace.value.full_path)
     : "/projects",
 );
-const breadcrumbs = computed<BreadcrumbItem[]>(() => [
-  { text: "Проекты", to: "/projects" },
-  ...(requestedGroup.value
-    ? [{ text: requestedGroup.value, to: groupRoot(requestedGroup.value) }]
-    : []),
-  { text: "Новый проект" },
-]);
+const breadcrumbs = computed<BreadcrumbItem[]>(() => {
+  const selected = selectedNamespace.value;
+  return [
+    { text: "Проекты", to: "/projects" },
+    ...(selected?.kind === "group"
+      ? [
+          ...ancestorBreadcrumbs(
+            selected.namespace_ancestors.filter(
+              (ancestor) => ancestor.id !== selected.id,
+            ),
+            selected.namespace_ancestors_truncated,
+          ),
+          { text: selected.name },
+        ]
+      : []),
+    { text: "Новый проект" },
+  ];
+});
 
 onMounted(async () => {
   namespaces.value = await api<Namespace[]>("/api/v4/namespaces");

@@ -32,6 +32,7 @@ export interface Group {
   can_create_project: boolean;
   can_leave_group: boolean;
   ancestors: GroupAncestor[];
+  ancestors_truncated?: boolean;
   projects?: GroupProject[];
   subgroups?: Group[];
 }
@@ -79,6 +80,8 @@ export interface Namespace {
   full_path: string;
   visibility: string;
   access_level: number;
+  namespace_ancestors: GroupAncestor[];
+  namespace_ancestors_truncated: boolean;
 }
 
 export interface Project {
@@ -89,7 +92,8 @@ export interface Project {
   namespace_kind: string;
   namespace_visibility: "private" | "internal" | "public";
   namespace_ancestors?: GroupAncestor[];
-  root_namespace_id: number;
+  namespace_ancestors_truncated?: boolean;
+  root_namespace_id?: number;
   path: string;
   path_with_namespace: string;
   name: string;

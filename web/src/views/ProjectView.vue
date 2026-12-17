@@ -154,7 +154,8 @@ import {
 import { useAuthStore } from "../stores/auth";
 import { useProjectStore } from "../stores/project";
 import { useContextStore } from "../stores/context";
-import { groupRoot, visibilityLabel } from "../group";
+import { visibilityLabel } from "../group";
+import { ancestorBreadcrumbs } from "../breadcrumbs";
 
 const route = useRoute();
 const store = useProjectStore();
@@ -216,11 +217,9 @@ const visibilityText = computed(() =>
 );
 const breadcrumbs = computed<BreadcrumbItem[]>(() => {
   if (!project.value) return [];
-  const items: BreadcrumbItem[] = (project.value.namespace_ancestors ?? []).map(
-    (ancestor) => ({
-      text: ancestor.name,
-      to: groupRoot(ancestor.full_path),
-    }),
+  const items: BreadcrumbItem[] = ancestorBreadcrumbs(
+    project.value.namespace_ancestors ?? [],
+    project.value.namespace_ancestors_truncated ?? false,
   );
   if (!items.length && project.value.namespace_kind === "personal") {
     items.push({ text: project.value.namespace_name });
