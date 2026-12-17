@@ -363,7 +363,7 @@ pass "38/38 partial namespace API controls plus encoded paths and last Owner pro
 step bounded-metadata-queries
 QUERY_STARTED="$(date -u +%Y-%m-%dT%H:%M:%S.%NZ)"
 docker exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -v ON_ERROR_STOP=1 \
-  -c "ALTER SYSTEM SET log_min_duration_statement = 0; SELECT pg_reload_conf();" > "$TMP/query-logging-on.log"
+  -c "ALTER SYSTEM SET log_min_duration_statement = 0" -c "SELECT pg_reload_conf();" > "$TMP/query-logging-on.log"
 sleep 1
 [[ "$(call nestedguest GET /api/v4/groups/$SECRET_CHILD_ID '' "$TMP/query-group.json")" == 200 ]] || fail "query count group detail"
 [[ "$(call projectguest GET "/api/v4/groups/$ROOT_ID/children?search=Secret%20repository&per_page=100" '' "$TMP/query-search.json")" == 200 ]] || fail "query count descendant search"
@@ -371,7 +371,7 @@ sleep 1
 [[ "$(call projectguest GET '/api/v4/projects?per_page=100' '' "$TMP/query-projects.json")" == 200 ]] || fail "query count project list"
 docker logs --since "$QUERY_STARTED" "$NAME" > "$EVIDENCE/metadata-queries.log" 2>&1
 docker exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -v ON_ERROR_STOP=1 \
-  -c "ALTER SYSTEM RESET log_min_duration_statement; SELECT pg_reload_conf();" > "$TMP/query-logging-off.log"
+  -c "ALTER SYSTEM RESET log_min_duration_statement" -c "SELECT pg_reload_conf();" > "$TMP/query-logging-off.log"
 python - "$EVIDENCE_NATIVE/metadata-queries.log" "$EVIDENCE_NATIVE/metadata-query-count.json" <<'PY'
 import json
 from pathlib import Path
