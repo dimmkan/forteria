@@ -1,0 +1,442 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
+import { resolve } from "node:path";
+
+const fixture = JSON.parse(
+  readFileSync(process.env.FORTERIA_STAGE3B_FIXTURE!, "utf8"),
+) as {
+  root_id: number;
+  agents_id: number;
+  root_path: string;
+  agents_path: string;
+  adapters_path: string;
+  sibling_path: string;
+  private_path: string;
+  paging_path: string;
+  project_path: string;
+  adapters_project_path: string;
+  owner: string;
+  developer: string;
+  reporter: string;
+  disabled_url: string;
+};
+const password = process.env.STAGE3B_PASSWORD!;
+if (!password) throw new Error("STAGE3B_PASSWORD is required");
+const evidence = resolve(process.env.FORTERIA_STAGE3B_EVIDENCE!);
+
+function watch(page: Page) {
+  const errors: string[] = [];
+  const failed: string[] = [];
+  page.on("console", (message) => {
+    if (
+      message.type() === "error" &&
+      !message.text().includes("401 (Unauthorized)") &&
+      !message.text().includes("404 (Not Found)")
+    )
+      errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("response", (response) => {
+    if (response.status() >= 500)
+      failed.push(`${response.status()} ${response.url()}`);
+  });
+  return { errors, failed };
+}
+
+async function screenshot(page: Page, name: string) {
+  await mkdir(evidence, { recursive: true });
+  await page.screenshot({
+    path: resolve(evidence, `${name}.png`),
+    fullPage: true,
+  });
+}
+
+async function expectNoOverflow(page: Page) {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    ),
+  ).toBe(false);
+}
+
+async function login(page: Page, username: string) {
+  await page.goto("/login");
+  await page.getByLabel("Username или email").fill(username);
+  await page.getByLabel("Пароль", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: `Добро пожаловать, ${username}` }),
+  ).toBeVisible();
+}
+
+async function logout(page: Page) {
+  await page.locator(".user-summary").click();
+  await page.getByRole("button", { name: "Выйти", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Вход в Forteria" }),
+  ).toBeVisible();
+}
+
+function row(page: Page, name: string) {
+  return page.locator(".group-tree-row").filter({
+    has: page.getByRole("link", { name, exact: true }),
+  });
+}
+
+async function expand(page: Page, name: string) {
+  await row(page, name)
+    .getByRole("button", { name: `Показать содержимое ${name}`, exact: true })
+    .click();
+}
+
+async function expectHomeCentered(page: Page, single: boolean) {
+  const hero = page.locator(".home-page");
+  const actions = page.locator(".home-actions");
+  await expect(hero).toBeVisible();
+  await expect(actions).toBeVisible();
+  await expect(
+    actions.getByRole("link", { name: "Войти", exact: true }),
+  ).toBeVisible();
+  await expect(
+    actions.getByRole("link", { name: "Создать аккаунт", exact: true }),
+  ).toHaveCount(single ? 0 : 1);
+  const delta = await page.evaluate(() => {
+    const heroRect = document
+      .querySelector(".home-page")!
+      .getBoundingClientRect();
+    const actionRect = document
+      .querySelector(".home-actions")!
+      .getBoundingClientRect();
+    return Math.abs(
+      heroRect.left +
+        heroRect.width / 2 -
+        (actionRect.left + actionRect.width / 2),
+    );
+  });
+  expect(delta).toBeLessThanOrEqual(2);
+  await expectNoOverflow(page);
+}
+
+test("home actions are centered with registration enabled and disabled", async ({
+  page,
+}) => {
+  const { errors, failed } = watch(page);
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto("/");
+    await expectHomeCentered(page, false);
+    await screenshot(page, `home-${width}`);
+    await page.goto(`${fixture.disabled_url}/`);
+    await expectHomeCentered(page, true);
+    await screenshot(page, `home-single-${width}`);
+  }
+  expect(errors).toEqual([]);
+  expect(failed).toEqual([]);
+});
+
+test("owner creates resources and uses a cached multi-level tree, search and pagination", async ({
+  page,
+}) => {
+  const { errors, failed } = watch(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await login(page, fixture.owner);
+  await page.goto(`/groups/${fixture.root_path}`);
+  await expect(
+    page.getByRole("heading", { name: "EPD", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByTestId("new-subgroup-button")).toBeVisible();
+  await expect(page.getByTestId("new-project-button")).toBeVisible();
+  await page
+    .getByRole("button", { name: `Скопировать Group ID ${fixture.root_id}` })
+    .click();
+  await expect(
+    page.getByText("Group ID скопирован.", { exact: true }),
+  ).toBeVisible();
+  await screenshot(page, "root-group-1440");
+
+  await expand(page, "Agents");
+  await expect(row(page, "Adapters")).toBeVisible();
+  await expect(row(page, "Agents repository")).toBeVisible();
+  await expand(page, "Adapters");
+  await expect(row(page, "Adapters repository")).toBeVisible();
+  await expect(row(page, "Sibling repository")).toHaveCount(0);
+  await screenshot(page, "expanded-tree-1440");
+  await row(page, "Agents")
+    .getByRole("button", { name: "Скрыть содержимое Agents", exact: true })
+    .click();
+  await expand(page, "Agents");
+  await expect(row(page, "Adapters repository")).toBeVisible();
+
+  await page.getByTestId("new-project-button").click();
+  await expect(page.getByTestId("project-namespace-selector")).toHaveValue(
+    String(fixture.root_id),
+  );
+  await screenshot(page, "project-create-namespace-1440");
+  await page.getByLabel("Название проекта").fill("Created root repository");
+  await page.getByLabel("Путь проекта").fill("created-root");
+  await page
+    .getByRole("button", { name: "Создать проект", exact: true })
+    .click();
+  await expect(page.getByText("Состояние репозитория: ready.")).toBeVisible();
+  await page.getByRole("link", { name: "Вернуться в группу" }).click();
+  await expect(row(page, "Created root repository")).toBeVisible();
+
+  await page.goto(`/groups/${fixture.agents_path}`);
+  await page.getByTestId("new-subgroup-button").click();
+  await expect(page.getByLabel("Родительская группа")).toHaveValue(
+    String(fixture.agents_id),
+  );
+  await page.getByLabel("Название", { exact: true }).fill("Created subgroup");
+  await page.getByLabel("Path", { exact: true }).fill("created-subgroup");
+  await page
+    .getByRole("button", { name: "Создать группу", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Created subgroup", exact: true }),
+  ).toBeVisible();
+  await page.goto(`/groups/${fixture.agents_path}`);
+  await expect(row(page, "Created subgroup")).toBeVisible();
+  await screenshot(page, "nested-group-1440");
+
+  await page.getByTestId("new-project-button").click();
+  await expect(page.getByTestId("project-namespace-selector")).toHaveValue(
+    String(fixture.agents_id),
+  );
+  await page.getByLabel("Название проекта").fill("Created agents repository");
+  await page.getByLabel("Путь проекта").fill("created-agents");
+  await page
+    .getByRole("button", { name: "Создать проект", exact: true })
+    .click();
+  await expect(page.getByText("Состояние репозитория: ready.")).toBeVisible();
+  await page.getByRole("link", { name: "Вернуться в группу" }).click();
+  await expect(row(page, "Created agents repository")).toBeVisible();
+
+  await page.goto(`/groups/${fixture.root_path}`);
+  await page.route("**/api/v4/groups/*/children?**", async (route) => {
+    const search = new URL(route.request().url()).searchParams.get("search");
+    if (search === "Root repository")
+      await new Promise((done) => setTimeout(done, 800));
+    if (search === "Adapters repository")
+      await new Promise((done) => setTimeout(done, 50));
+    await route.continue();
+  });
+  const search = page.getByLabel("Поиск подгрупп и проектов");
+  const staleRequest = page.waitForRequest((request) =>
+    request.url().includes("search=Root+repository"),
+  );
+  await search.fill("Root repository");
+  await staleRequest;
+  await search.fill("Adapters repository");
+  await expect(row(page, "Adapters repository")).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(row(page, "Adapters repository")).toBeVisible();
+  await expect(row(page, "Root repository")).toHaveCount(0);
+  await page.unroute("**/api/v4/groups/*/children?**");
+  await search.fill("");
+  await expect(row(page, "Agents")).toBeVisible();
+
+  await page.goto(`/groups/${fixture.paging_path}`);
+  await expect(page.locator(".group-tree-row")).toHaveCount(20);
+  await page.getByRole("button", { name: "Вперёд", exact: true }).click();
+  await expect(row(page, "Page 20")).toBeVisible();
+  await expect(page.locator(".group-tree-row")).toHaveCount(1);
+  await page.getByRole("button", { name: "Назад", exact: true }).click();
+  await expect(row(page, "Page 00")).toBeVisible();
+  await expect(page.locator(".group-tree-row")).toHaveCount(20);
+
+  await page.goto("/epd/created-root/-/settings/general");
+  await page
+    .getByRole("button", { name: "Удалить проект", exact: true })
+    .click();
+  await page
+    .getByLabel("Full project path", { exact: true })
+    .fill("epd/created-root");
+  await page
+    .getByRole("button", { name: "Удалить навсегда", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await page.goto(`/groups/${fixture.root_path}`);
+  await expect(row(page, "Created root repository")).toHaveCount(0);
+  await expectNoOverflow(page);
+  expect(errors).toEqual([]);
+  expect(failed).toEqual([]);
+});
+
+test("group, project and repository breadcrumbs survive navigation and rename", async ({
+  page,
+}) => {
+  const { errors, failed } = watch(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await login(page, fixture.owner);
+  await page.goto(`/groups/${fixture.adapters_path}`);
+  const groupCrumbs = page.getByRole("navigation", { name: "Хлебные крошки" });
+  await expect(groupCrumbs.getByRole("link", { name: "EPD" })).toHaveAttribute(
+    "href",
+    `/groups/${fixture.root_path}`,
+  );
+  await expect(
+    groupCrumbs.getByRole("link", { name: "Agents" }),
+  ).toHaveAttribute("href", `/groups/${fixture.agents_path}`);
+  await expect(
+    groupCrumbs.getByText("Adapters", { exact: true }),
+  ).toBeVisible();
+  await groupCrumbs.getByRole("link", { name: "Agents" }).click();
+  await expect(page).toHaveURL(new RegExp(`/groups/${fixture.agents_path}$`));
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Agents", exact: true }),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(
+    page.getByRole("heading", { name: "Adapters", exact: true }),
+  ).toBeVisible();
+  await page.goForward();
+  await expect(
+    page.getByRole("heading", { name: "Agents", exact: true }),
+  ).toBeVisible();
+
+  await page.goto(`/${fixture.adapters_project_path}`);
+  await expect(
+    page.getByRole("heading", { name: "Adapters repository", exact: true }),
+  ).toBeVisible();
+  const projectCrumbs = page.getByRole("navigation", {
+    name: "Навигация по проекту",
+  });
+  await expect(projectCrumbs.getByRole("link", { name: "EPD" })).toBeVisible();
+  await expect(
+    projectCrumbs.getByRole("link", { name: "Agents" }),
+  ).toBeVisible();
+  await expect(
+    projectCrumbs.getByRole("link", { name: "Adapters" }),
+  ).toBeVisible();
+  await screenshot(page, "project-overview-1440");
+
+  const encodedProject = fixture.adapters_project_path
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/");
+  await page.goto(
+    `/${encodedProject}/-/tree/feature/nested/docs?ref_type=heads`,
+  );
+  await expect(
+    page.locator(".tree-row").filter({ hasText: "nested" }),
+  ).toBeVisible();
+  await screenshot(page, "repository-tree-breadcrumbs-1440");
+  await page.goto(
+    `/${encodedProject}/-/blob/feature/nested/docs/nested/file.txt?ref_type=heads`,
+  );
+  await expect(
+    page.getByText("Stage 3B nested file", { exact: true }),
+  ).toBeVisible();
+  const repositoryCrumbs = page.getByRole("navigation", {
+    name: "Repository path",
+  });
+  await repositoryCrumbs
+    .getByRole("link", { name: "docs", exact: true })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp("/-/tree/feature/nested/docs\\?ref_type=heads$"),
+  );
+  const unicode = "unicode/файл # 100%.txt"
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/");
+  await page.goto(
+    `/${encodedProject}/-/blob/feature/nested/${unicode}?ref_type=heads`,
+  );
+  await expect(
+    page.getByText("Unicode и пробелы 100% # ?", { exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".blob-line-number").first()).toHaveText("1");
+  await page.goto(`/${encodedProject}/-/tree/refs/review-hidden/secret`);
+  await expect(
+    page.getByText("Repository Object Not Found", { exact: false }),
+  ).toBeVisible();
+
+  await page.goto(`/groups/${fixture.agents_path}/settings`);
+  await screenshot(page, "group-settings-1440");
+  await page.goto(`/${fixture.project_path}/-/settings/general`);
+  await expect(page.getByLabel("Project name", { exact: true })).toBeVisible();
+  await screenshot(page, "project-settings-1440");
+
+  await page.goto(`/groups/${fixture.agents_path}/settings`);
+  await page.getByLabel("Path", { exact: true }).fill("agents-renamed");
+  await page.getByRole("button", { name: "Сохранить изменения" }).click();
+  await expect(page).toHaveURL(/\/groups\/epd\/agents-renamed\/settings$/);
+  await expect(
+    page.getByText("Настройки сохранены", { exact: true }),
+  ).toBeVisible();
+  await page.goto("/groups/epd/agents-renamed/adapters");
+  const renamedCrumbs = page.getByRole("navigation", {
+    name: "Хлебные крошки",
+  });
+  await expect(
+    renamedCrumbs.getByRole("link", { name: "Agents", exact: true }),
+  ).toHaveAttribute("href", "/groups/epd/agents-renamed");
+  await page.goto("/groups/epd/agents/adapters");
+  await expect(
+    page.getByText("Group Not Found", { exact: false }),
+  ).toBeVisible();
+  fixture.agents_path = "epd/agents-renamed";
+  fixture.adapters_path = "epd/agents-renamed/adapters";
+  await expectNoOverflow(page);
+  expect(errors).toEqual([]);
+  expect(failed).toEqual([]);
+});
+
+test("role-aware controls, mobile drawer and leave group remain functional", async ({
+  page,
+}) => {
+  const { errors, failed } = watch(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await login(page, fixture.developer);
+  await page.goto(`/groups/${fixture.agents_path}`);
+  await expect(page.getByTestId("new-project-button")).toBeVisible();
+  await expect(page.getByTestId("new-subgroup-button")).toHaveCount(0);
+  await logout(page);
+
+  await login(page, fixture.reporter);
+  await page.goto(`/groups/${fixture.root_path}`);
+  await expect(page.getByTestId("new-project-button")).toHaveCount(0);
+  await expect(page.getByTestId("new-subgroup-button")).toHaveCount(0);
+  await page.setViewportSize({ width: 375, height: 1000 });
+  await page.reload();
+  await page.getByRole("button", { name: "Открыть навигацию" }).click();
+  await expect(page.locator("#context-sidebar")).toHaveClass(
+    /context-sidebar--open/,
+  );
+  expect(
+    await page.evaluate(() =>
+      Boolean(document.activeElement?.closest("#context-sidebar")),
+    ),
+  ).toBe(true);
+  await page.keyboard.press("Tab");
+  expect(
+    await page.evaluate(() =>
+      Boolean(document.activeElement?.closest("#context-sidebar")),
+    ),
+  ).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#context-sidebar")).not.toHaveClass(
+    /context-sidebar--open/,
+  );
+  await expect(
+    page.getByRole("button", { name: "Открыть навигацию" }),
+  ).toBeFocused();
+  await screenshot(page, "mobile-group-375");
+  await expand(page, "Agents");
+  await expand(page, "Adapters");
+  await expect(row(page, "Adapters repository")).toBeVisible();
+  await screenshot(page, "mobile-expanded-tree-375");
+  await expectNoOverflow(page);
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page
+    .getByRole("button", { name: "Покинуть группу", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/groups$/);
+  expect(errors).toEqual([]);
+  expect(failed).toEqual([]);
+});

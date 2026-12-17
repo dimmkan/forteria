@@ -268,8 +268,23 @@ Harness детерминированно проверяет normal completion, t
 ```bash
 REVISION="$(git rev-parse HEAD)"
 git archive --format=tar HEAD | docker build \
-  --build-arg VERSION=0.4.0 --build-arg REVISION="$REVISION" \
-  --tag forteria:0.4.0 -
+  --build-arg VERSION=0.4.1 --build-arg REVISION="$REVISION" \
+  --tag forteria:0.4.1 -
 ```
 
 Project rename не создаёт redirect: старый logical Web/Git URL прекращает работать, numeric project ID и physical `relative_path` сохраняются. Delete немедленный и отличается от CE delayed deletion; tombstone сохраняет group nonempty semantics. Raw blob отдаётся streaming с `nosniff` и attachment, inline разрешён только для raster images. Repository-only PAT scopes остаются ограничены repository reads и не допускаются к general project list/show/update/delete.
+
+## Stage 3B group UI
+
+```bash
+export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH"
+export DOCKER_CONTEXT=desktop-linux
+FORTERIA_IMAGE=forteria:0.4.1 FORTERIA_PORT=18094 FORTERIA_DISABLED_PORT=18095 \
+FORTERIA_E2E_RUN_ID=<tracked-run> ./scripts/stage3b-e2e.sh
+```
+
+Runner создаёт уникально именованные production containers/volumes для `signup_enabled=true` и отдельный signup-disabled home target. Он записывает sanitized `docker-environment.txt`, проверяет OCI revision и real readiness, создаёт `epd/agents/adapters`, siblings, private resources и pagination groups, выполняет системный Git clone/push через Workhorse/Gitaly и запускает `web/playwright.stage3b.config.ts`.
+
+API matrix проверяет path-aware detail, ordered ancestors, direct/lazy children, descendant search, safe counts, stable name sort/pagination, sibling isolation, private hiding, repository-only PAT denial, role-aware project creation, last-Owner protection, trusted external URL и arbitrary ref rejection. Четыре browser tests проверяют создание project/subgroup, preselected namespace, multi-level expand/cache, latest-request-wins, breadcrumbs/back/reload/rename, self-leave, mobile drawer/focus и home centering при одной или двух кнопках.
+
+Evidence сохраняется в `.cache/stage3b-e2e-<run>/`, включая `home-{1440,375}.png` и остальные required screenshots. Previous smoke/failure evidence не используется как release result. Release-candidate `forteria:0.4.1` собирается только из `git archive` итогового HEAD; Stage 3B marker не устанавливается автоматически.

@@ -29,6 +29,7 @@ describe("browser auth store", () => {
       .spyOn(globalThis, "fetch")
       .mockImplementation(async (input) => {
         const url = String(input);
+        if (url === "/auth/config") return response({ signup_enabled: true });
         if (url === "/api/v4/user") return response(user);
         if (url === "/auth/csrf")
           return response({ csrf_token: "memory-only-csrf" });
@@ -37,7 +38,8 @@ describe("browser auth store", () => {
     const auth = useAuthStore();
     await auth.initialize();
     expect(auth.user?.username).toBe("alice");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(auth.signupEnabled).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
   });

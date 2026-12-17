@@ -38,6 +38,21 @@ async function registerAPI(page: Page, username: string) {
   await page.context().clearCookies();
 }
 
+async function logout(page: Page) {
+  await page.locator(".user-summary").click();
+  await page.getByRole("button", { name: "Выйти", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Вход в Forteria" }),
+  ).toBeVisible();
+}
+
+async function followSidebarLink(page: Page, width: number, name: string) {
+  if (width < 768) {
+    await page.getByRole("button", { name: "Открыть навигацию" }).click();
+  }
+  await page.getByRole("link", { name, exact: true }).click();
+}
+
 for (const width of [1440, 375]) {
   test(`registration, groups, members and logout at ${width}px`, async ({
     page,
@@ -62,10 +77,7 @@ for (const width of [1440, 375]) {
     await expect(
       page.getByRole("heading", { name: "Добро пожаловать, UI Owner" }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Выйти", exact: true }).click();
-    await expect(
-      page.getByRole("heading", { name: "Вход в Forteria" }),
-    ).toBeVisible();
+    await logout(page);
     await page.getByLabel("Username или email").fill(owner);
     await page
       .getByLabel("Пароль", { exact: true })
@@ -90,7 +102,7 @@ for (const width of [1440, 375]) {
     await expect(
       page.getByRole("heading", { name: "UI Group", exact: true }),
     ).toBeVisible();
-    await page.getByRole("link", { name: "Участники", exact: true }).click();
+    await followSidebarLink(page, width, "Участники");
     await page.getByLabel("Username существующего пользователя").fill(peer);
     await page.getByLabel("Роль", { exact: true }).selectOption("20");
     await page.getByRole("button", { name: "Добавить", exact: true }).click();
@@ -100,7 +112,7 @@ for (const width of [1440, 375]) {
       path: `../.cache/stage2-browser/members-${width}.png`,
       fullPage: true,
     });
-    await page.getByRole("link", { name: "Настройки", exact: true }).click();
+    await followSidebarLink(page, width, "Настройки");
     await page.getByLabel("Path", { exact: true }).fill(`${groupPath}-renamed`);
     await page.getByRole("button", { name: "Сохранить изменения" }).click();
     await expect(page.getByText("Настройки сохранены")).toBeVisible();
@@ -116,10 +128,7 @@ for (const width of [1440, 375]) {
         () => document.documentElement.scrollWidth > window.innerWidth,
       ),
     ).toBe(false);
-    await page.getByRole("button", { name: "Выйти", exact: true }).click();
-    await expect(
-      page.getByRole("heading", { name: "Вход в Forteria" }),
-    ).toBeVisible();
+    await logout(page);
     await page.reload();
     await expect(
       page.getByRole("heading", { name: "Вход в Forteria" }),

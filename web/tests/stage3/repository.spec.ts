@@ -58,6 +58,7 @@ async function login(page: Page, username: string, secret: string) {
 }
 
 async function logout(page: Page) {
+  await page.locator(".user-summary").click();
   await page.getByRole("button", { name: "Выйти", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Вход в Forteria" }),

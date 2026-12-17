@@ -50,3 +50,17 @@ Project screens используют compact GitLab breadcrumbs, namespace/proje
 Источники layout: `app/assets/javascripts/repository/pages/tree.vue`, `components/tree_content.vue`, `components/table/`, `components/code_dropdown/`, `app/views/projects/empty.html.haml`, `app/views/projects/blob/show.html.haml`, `app/assets/javascripts/projects/commits/`, `projects/commit/`, `projects/settings/components/project_general_settings.vue`, `app/views/projects/settings/`. Raw HTML из repository не рендерится. Markdown subset реализуется VNodes с sanitized HTTP(S)/relative URLs и safe raster images; unsupported formatting остаётся текстом.
 
 Evidence этапа сохраняется вне Git в `.cache/stage3-browser/` для project list, overview/tree/README, blob, commits, commit summary, empty repository и settings на `1440×1000` и `375×1000`. Screenshots фиксируют реализованный vertical slice, а не полный GitLab CE visual parity.
+
+## Этап 3B
+
+Group и project pages используют единый shell: sticky topbar с Forteria lockup, рабочим user menu и menu/collapse control; contextual sidebar 256px (64px collapsed) содержит только overview/repository, members, commits и settings, доступные текущей реализации и роли. Источники: `super_sidebar/components/super_sidebar.vue`, `super_topbar.vue`, `user_menu.vue`, `framework/super_sidebar.scss`, `super_topbar.scss`. На viewport до 767px sidebar становится modal drawer с overlay, Escape, focus trap и возвратом focus на menu button.
+
+Group header повторяет `app/views/groups/_home_panel.html.haml` и `_home_panel_actions.html.haml`: neutral 48px avatar, name, visibility icon, реальный Group ID с copy feedback и общая action group Create subgroup/Create project. Русские labels используются последовательно: «Создать подгруппу» и «Создать проект». Leave group показывается только при direct membership и требует confirmation.
+
+Отдельные карточки Subgroups/Projects заменены одним `Subgroups and projects` list по `nested_groups_projects_list.vue` и `nested_groups_projects_list_item.vue`. Rows имеют chevron, folder/project icon, initials, separate visibility icon, доступные direct counts либо project `updated_at`. Children получают hierarchy guide и indentation; каждый узел хранит собственные expanded/loading/page состояния. Search/sort controls и empty/loading/error занимают одну list area. Shared/Archived/Inactive tabs не отображаются.
+
+Breadcrumbs строятся из ordered ancestors: Groups и каждый ancestor — отдельные links, current group — text. Project breadcrumbs сохраняют ancestor links на overview/settings/commits. Repository directory links следуют `repository/components/header_area/breadcrumbs.vue`, используют longest real ref, `ref_type` и однократное segment encoding.
+
+Anonymous HomeView объединяет logo, title, tagline и actions в одном flex hero шириной до 640px. Action group имеет `align-self: center`, `justify-content: center`, `margin-inline: auto`, wrapping и `max-width: 100%`; компенсирующие offsets отсутствуют. При `signup_enabled=false` остаётся центрированная одна кнопка.
+
+Evidence вне Git: `.cache/stage3b-e2e-*/`. Обязательные `home-{1440,375}.png`, root/nested group, expanded multi-level tree, preselected project namespace, project overview/settings, repository tree, group settings и mobile expanded tree. Browser acceptance сравнивает центры `.home-page` и `.home-actions` через `getBoundingClientRect()` с допуском 2px и проверяет overflow, drawer keyboard/focus, console/network errors.
