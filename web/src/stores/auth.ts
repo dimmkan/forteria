@@ -11,6 +11,7 @@ export const useAuthStore = defineStore("auth", {
     user: null as User | null,
     initialized: false,
     loading: false,
+    signupEnabled: true,
   }),
   getters: {
     authenticated: (state) => state.user !== null,
@@ -20,6 +21,8 @@ export const useAuthStore = defineStore("auth", {
       if (this.initialized || this.loading) return;
       this.loading = true;
       try {
+        const config = await api<{ signup_enabled: boolean }>("/auth/config");
+        this.signupEnabled = config.signup_enabled;
         this.user = await api<User>("/api/v4/user");
         await this.refreshCSRF();
       } catch (error) {

@@ -75,7 +75,7 @@ const error = ref("");
 onMounted(async () => {
   const groups = await api<Group[]>("/api/v4/groups");
   parents.value = groups.filter((group) => (group.access_level || 0) >= 50);
-  const requestedParent = Number(route.query.parent);
+  const requestedParent = Number(route.query.parent_id ?? route.query.parent);
   if (parents.value.some((group) => group.id === requestedParent))
     parentID.value = requestedParent;
 });
@@ -93,7 +93,7 @@ async function submit() {
         parent_id: parentID.value || null,
       }),
     });
-    await router.push(`/groups/${group.id}`);
+    await router.push(group.web_url);
   } catch (cause) {
     error.value =
       cause instanceof Error ? cause.message : "Не удалось создать группу";

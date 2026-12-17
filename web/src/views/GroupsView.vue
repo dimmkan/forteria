@@ -23,7 +23,7 @@
         v-for="group in groups"
         :key="group.id"
         class="content-row"
-        :to="`/groups/${group.id}`"
+        :to="group.web_url"
       >
         <div class="avatar" aria-hidden="true">
           {{ group.name.slice(0, 1).toUpperCase() }}

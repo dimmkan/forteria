@@ -7,6 +7,14 @@ export interface User {
   namespace_id: number;
 }
 
+export interface GroupAncestor {
+  id: number;
+  name: string;
+  path: string;
+  full_path: string;
+  web_url: string;
+}
+
 export interface Group {
   id: number;
   parent_id: number | null;
@@ -18,8 +26,32 @@ export interface Group {
   depth: number;
   web_url: string;
   access_level?: number;
+  subgroup_count: number;
+  project_count: number;
+  can_create_subgroup: boolean;
+  can_create_project: boolean;
+  can_leave_group: boolean;
+  ancestors: GroupAncestor[];
   projects?: GroupProject[];
   subgroups?: Group[];
+}
+
+export interface GroupChild {
+  id: number;
+  parent_id: number | null;
+  kind: "group" | "project";
+  name: string;
+  path: string;
+  full_path: string;
+  visibility: "private" | "internal" | "public";
+  web_url: string;
+  avatar_url: string;
+  updated_at: string;
+  subgroup_count: number;
+  project_count: number;
+  children_count: number;
+  has_children: boolean;
+  is_match: boolean;
 }
 
 export interface GroupProject {
@@ -56,6 +88,7 @@ export interface Project {
   namespace_name: string;
   namespace_kind: string;
   namespace_visibility: "private" | "internal" | "public";
+  namespace_ancestors?: GroupAncestor[];
   root_namespace_id: number;
   path: string;
   path_with_namespace: string;

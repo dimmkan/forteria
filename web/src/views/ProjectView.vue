@@ -1,22 +1,39 @@
 <template>
   <section v-if="project" class="project-page" aria-labelledby="project-title">
-    <nav class="breadcrumbs" aria-label="Project breadcrumb">
-      <span>{{ project.namespace_path }}</span>
-      <span aria-hidden="true">/</span>
-      <strong>{{ project.path }}</strong>
-    </nav>
+    <AppBreadcrumbs :items="breadcrumbs" label="Навигация по проекту" />
     <div class="page-header project-header">
       <div class="project-identity">
         <span class="avatar project-avatar" aria-hidden="true">{{
           initials
         }}</span>
         <div>
-          <h1 id="project-title">{{ project.name }}</h1>
+          <div class="resource-title-line">
+            <h1 id="project-title">{{ project.name }}</h1>
+            <AppIcon
+              :name="visibilityIcon"
+              class="visibility-icon"
+              :size="18"
+              :aria-label="visibilityText"
+            />
+          </div>
           <p v-if="project.description" class="page-subtitle">
             {{ project.description }}
           </p>
-          <span class="badge">{{ project.visibility }}</span>
-          <span class="project-id">Project ID: {{ project.id }}</span>
+          <div class="resource-metadata">
+            <span>{{ project.namespace_path }}</span>
+            <button
+              type="button"
+              class="resource-id-copy"
+              :aria-label="`Скопировать Project ID ${project.id}`"
+              @click="copyID"
+            >
+              <AppIcon :name="copied ? 'check' : 'copy'" :size="14" />
+              Project ID: {{ project.id }}
+            </button>
+          </div>
+          <span v-if="copied" class="copy-status" role="status">
+            Project ID скопирован.
+          </span>
         </div>
       </div>
       <CloneDropdown
@@ -24,26 +41,6 @@
         :url="project.http_url_to_repo"
       />
     </div>
-    <nav class="tabs project-tabs" aria-label="Project navigation">
-      <RouterLink
-        :to="projectRoot(project.path_with_namespace)"
-        :class="{ 'router-link-exact-active': repositoryActive }"
-        >Repository</RouterLink
-      >
-      <RouterLink
-        :to="commitsDestination"
-        :class="{
-          'router-link-exact-active':
-            parsed.action === 'commits' || parsed.action === 'commit',
-        }"
-        >Commits</RouterLink
-      >
-      <RouterLink
-        v-if="canAdminister"
-        :to="`${projectRoot(project.path_with_namespace)}/-/settings/general`"
-        >Settings</RouterLink
-      >
-    </nav>
     <BaseAlert v-if="project.repository_state === 'creating'" variant="info"
       >Repository creation выполняется.</BaseAlert
     >
@@ -134,9 +131,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import BaseAlert from "../components/BaseAlert.vue";
+import AppBreadcrumbs, {
+  type BreadcrumbItem,
+} from "../components/AppBreadcrumbs.vue";
+import AppIcon from "../components/AppIcon.vue";
 import BaseSkeleton from "../components/BaseSkeleton.vue";
 import CloneDropdown from "../components/CloneDropdown.vue";
 import CommitsView from "../components/CommitsView.vue";
@@ -147,25 +148,24 @@ import RepositoryBrowser from "../components/RepositoryBrowser.vue";
 import {
   parseProjectRoute,
   projectRoot,
-  repositoryPath,
   resolveRef,
   validRepositoryRoutePath,
 } from "../repository";
 import { useAuthStore } from "../stores/auth";
 import { useProjectStore } from "../stores/project";
+import { useContextStore } from "../stores/context";
+import { groupRoot, visibilityLabel } from "../group";
 
 const route = useRoute();
 const store = useProjectStore();
+const context = useContextStore();
 const auth = useAuthStore();
 const refsLoadedFor = ref(0);
+const copied = ref(false);
 const parsed = computed(() =>
   parseProjectRoute(String(route.params.projectPath ?? "")),
 );
 const project = computed(() => store.current);
-const canAdminister = computed(() => (project.value?.access_level ?? 0) >= 40);
-const repositoryActive = computed(() =>
-  ["overview", "tree", "blob"].includes(parsed.value.action),
-);
 const needsRefs = computed(() =>
   ["overview", "tree", "blob", "commits"].includes(parsed.value.action),
 );
@@ -204,14 +204,52 @@ const resolved = computed(() => {
     return { ...result, ref: result.ref || "invalid" };
   return result;
 });
-const commitsDestination = computed(() => {
-  if (!project.value) return "/projects";
-  return repositoryPath(
-    project.value.path_with_namespace,
-    "commits",
-    project.value.default_branch || "main",
+const visibilityIcon = computed(() =>
+  project.value?.visibility === "public"
+    ? "public"
+    : project.value?.visibility === "internal"
+      ? "internal"
+      : "lock",
+);
+const visibilityText = computed(() =>
+  visibilityLabel(project.value?.visibility ?? "private"),
+);
+const breadcrumbs = computed<BreadcrumbItem[]>(() => {
+  if (!project.value) return [];
+  const items: BreadcrumbItem[] = (project.value.namespace_ancestors ?? []).map(
+    (ancestor) => ({
+      text: ancestor.name,
+      to: groupRoot(ancestor.full_path),
+    }),
   );
+  if (!items.length && project.value.namespace_kind === "personal") {
+    items.push({ text: project.value.namespace_name });
+  }
+  const action = parsed.value.action;
+  if (["settings", "commits", "commit"].includes(action)) {
+    items.push({
+      text: project.value.name,
+      to: projectRoot(project.value.path_with_namespace),
+    });
+  } else {
+    items.push({ text: project.value.name });
+  }
+  if (action === "settings") items.push({ text: "Настройки" });
+  if (action === "commits" || action === "commit")
+    items.push({ text: action === "commit" ? "Коммит" : "Коммиты" });
+  return items;
 });
+
+async function copyID() {
+  if (!project.value) return;
+  try {
+    await navigator.clipboard.writeText(String(project.value.id));
+    copied.value = true;
+    window.setTimeout(() => (copied.value = false), 2000);
+  } catch {
+    copied.value = false;
+  }
+}
 
 watch(
   () => parsed.value.projectPath,
@@ -241,4 +279,13 @@ watch(
   },
   { immediate: true },
 );
+watch(
+  project,
+  (value) => {
+    if (value) context.showProject(value);
+    else context.clearProject();
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => context.clearProject(project.value?.id));
 </script>

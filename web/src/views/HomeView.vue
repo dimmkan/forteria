@@ -7,7 +7,11 @@
       <RouterLink class="f-button f-button--confirm" to="/login">
         Войти
       </RouterLink>
-      <RouterLink class="f-button f-button--default" to="/register">
+      <RouterLink
+        v-if="auth.signupEnabled"
+        class="f-button f-button--default"
+        to="/register"
+      >
         Создать аккаунт
       </RouterLink>
     </div>

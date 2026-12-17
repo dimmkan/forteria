@@ -51,6 +51,24 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
+    path: "/groups/:groupPath(.+)/members",
+    name: "group-path-members",
+    component: () => import("./views/GroupMembersView.vue"),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: "/groups/:groupPath(.+)/settings",
+    name: "group-path-settings",
+    component: () => import("./views/GroupSettingsView.vue"),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: "/groups/:groupPath(.+)",
+    name: "group-path-detail",
+    component: () => import("./views/GroupDetailView.vue"),
+    meta: { requiresAuth: true },
+  },
+  {
     path: "/projects",
     name: "projects",
     component: () => import("./views/ProjectsView.vue"),
