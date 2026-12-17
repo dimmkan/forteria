@@ -71,7 +71,7 @@ import type { Group } from "../api";
 import { api } from "../api";
 import { ancestorBreadcrumbs } from "../breadcrumbs";
 import { useAuthStore } from "../stores/auth";
-import { groupRoot, resourceInitials, visibilityLabel } from "../group";
+import { resourceInitials, visibilityLabel } from "../group";
 import AppBreadcrumbs, { type BreadcrumbItem } from "./AppBreadcrumbs.vue";
 import AppIcon from "./AppIcon.vue";
 import BaseAlert from "./BaseAlert.vue";
