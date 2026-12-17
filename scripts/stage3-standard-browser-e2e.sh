@@ -55,7 +55,7 @@ done
 
 CURRENT_STEP=target-preflight
 curl --disable --silent --fail "$BASE/auth/config" > "$EVIDENCE/auth-config.json"
-python -c 'import json,sys; config=json.load(open(sys.argv[1])); assert config == {"signup_enabled": True}, config' "$EVIDENCE/auth-config.json"
+python -c 'import json,sys; config=json.load(sys.stdin); assert config == {"signup_enabled": True}, config' < "$EVIDENCE/auth-config.json"
 TARGET="$(inspect_target)"
 [[ "$TARGET" == "$CONTAINER_ID|$RUN_ID|general|true" ]] || fail "target identity or run ID changed before suite"
 printf 'STANDARD_PLAYWRIGHT_TARGET baseURL=%s role=general signup_enabled=true run_id=%s container=%s container_id=%s\n' \
