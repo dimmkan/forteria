@@ -86,6 +86,48 @@ func TestExternalURLValidation(t *testing.T) {
 	}
 }
 
+func TestExternalURLPortValidationByEnvironment(t *testing.T) {
+	for _, environment := range []string{"production", "development"} {
+		t.Run(environment, func(t *testing.T) {
+			cfg := validConfig()
+			cfg.Environment = environment
+			cfg.SecureCookies = environment == "production"
+			for _, externalURL := range []string{
+				"https://git.example.com",
+				"https://git.example.com:1",
+				"https://git.example.com:443",
+				"https://git.example.com:65535/",
+				"https://127.0.0.1:443",
+				"https://[2001:db8::1]",
+				"https://[2001:db8::1]:443/",
+			} {
+				cfg.ExternalURL = externalURL
+				if err := cfg.Validate(); err != nil {
+					t.Fatalf("valid %s external URL %q rejected: %v", environment, externalURL, err)
+				}
+			}
+			for _, externalURL := range []string{
+				"https://git.example.com:0",
+				"https://git.example.com:65536",
+				"https://git.example.com:",
+				"https://git.example.com:+80",
+				"https://2001:db8::1",
+			} {
+				cfg.ExternalURL = externalURL
+				if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "invalid external URL port") {
+					t.Fatalf("invalid %s external URL %q error: %v", environment, externalURL, err)
+				}
+			}
+			if environment == "development" {
+				cfg.ExternalURL = "http://127.0.0.1:80/"
+				if err := cfg.Validate(); err != nil {
+					t.Fatalf("valid development HTTP URL rejected: %v", err)
+				}
+			}
+		})
+	}
+}
+
 func TestLoadDevelopmentExternalURLDefault(t *testing.T) {
 	t.Setenv("FORTERIA_ENV", "development")
 	t.Setenv("FORTERIA_EXTERNAL_URL", "")

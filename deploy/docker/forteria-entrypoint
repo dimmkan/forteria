@@ -39,6 +39,7 @@ if [ "$FORTERIA_ENV" = production ]; then
     *) fail "FORTERIA_EXTERNAL_URL must be an explicit HTTPS URL in production" ;;
   esac
 fi
+forteria-server --validate-config
 
 install -d -m 0750 -o root -g git "$CONFIG_DIR" "$CONFIG_DIR/secrets"
 install -d -m 0755 -o root -g root "$DATA_DIR"

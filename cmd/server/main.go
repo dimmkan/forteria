@@ -26,6 +26,13 @@ import (
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	if len(os.Args) == 2 && os.Args[1] == "--validate-config" {
+		if _, err := config.Load(); err != nil {
+			logger.Error("configuration validation failed", "error", err.Error())
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(logger); err != nil {
 		logger.Error("server stopped", "error", err.Error())
 		os.Exit(1)

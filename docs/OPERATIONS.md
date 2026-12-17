@@ -216,7 +216,13 @@ FORTERIA_EXTERNAL_URL=http://127.0.0.1:18080 \
   ./scripts/docker-run.sh
 ```
 
-Если development variable не задана, используется только детерминированный default `http://127.0.0.1:18080`. Допустим explicit port; trailing `/` нормализуется. Разрешены только `http`/`https`, обязательный hostname и root path пустой или `/`. Userinfo, query, fragment и non-root path отклоняются при startup: path-based deployment текущие NGINX/router не поддерживают. Production без variable или с HTTP/malformed URL не запускается.
+Если development variable не задана, используется только детерминированный default `http://127.0.0.1:18080`. Допустим explicit port только из десятичных цифр в диапазоне `1–65535`; port `0`, signed/whitespace/non-numeric values, trailing `:` без номера и неоднозначный unbracketed IPv6 отклоняются. Bracketed IPv6 разрешён с валидным port или без него. Trailing `/` нормализуется. Разрешены только `http`/`https`, обязательный hostname и root path пустой или `/`. Userinfo, query, fragment и non-root path отклоняются при startup: path-based deployment текущие NGINX/router не поддерживают. Production без variable или с HTTP/malformed URL не запускается. Общий Go validator выполняется entrypoint до записи persistent configuration, migrations и запуска PostgreSQL/Gitaly/Workhorse/application services.
+
+Accepted/rejected matrix для production и development, ранний отказ entrypoint, healthy valid startup и Secure cookies проверяются на реальном image:
+
+```bash
+FORTERIA_IMAGE=forteria:0.4.0 ./scripts/stage3-external-url-e2e.sh
+```
 
 При upgrade из stage-1/stage-2 задайте production variable до создания нового container на прежних volumes. Старые images игнорируют эту переменную, новый image требует её; migrations и immutable repository paths от неё не зависят. E2E передаёт фактический scheme/host/port каждого test endpoint, а production fixtures используют HTTPS origin для модели TLS termination.
 
