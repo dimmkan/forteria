@@ -284,7 +284,7 @@ done
 [[ "$(call nestedguest GET /api/v4/groups/epd%2Fsecret-parent '' "$TMP/encoded-secret-parent.json")" == 404 ]] || fail "encoded private parent"
 [[ "$(call nestedguest GET /api/v4/groups/epd%252Fsecret-parent '' "$TMP/double-encoded-secret-parent.json")" == 404 ]] || fail "double encoded private parent"
 [[ "$(call nestedguest GET /api/v4/groups/epd%2Fsecret-parent%2Fsecret-child '' "$TMP/encoded-secret-child.json")" == 200 ]] || fail "encoded accessible child"
-python - "$TMP" "$EVIDENCE" "$ROOT_ID" "$SECRET_PARENT_ID" "$SECRET_CHILD_ID" "$SECRET_PROJECT_ID" "$AGENTS_ID" "$ADAPTERS_ID" "$AGENTS_PROJECT_ID" <<'PY'
+python - "$TMP" "$EVIDENCE_NATIVE" "$ROOT_ID" "$SECRET_PARENT_ID" "$SECRET_CHILD_ID" "$SECRET_PROJECT_ID" "$AGENTS_ID" "$ADAPTERS_ID" "$AGENTS_PROJECT_ID" <<'PY'
 import json
 from pathlib import Path
 import sys
@@ -372,7 +372,7 @@ sleep 1
 docker logs --since "$QUERY_STARTED" "$NAME" > "$EVIDENCE/metadata-queries.log" 2>&1
 docker exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U forteria -d forteria -v ON_ERROR_STOP=1 \
   -c "ALTER SYSTEM RESET log_min_duration_statement; SELECT pg_reload_conf();" > "$TMP/query-logging-off.log"
-python - "$EVIDENCE/metadata-queries.log" "$EVIDENCE/metadata-query-count.json" <<'PY'
+python - "$EVIDENCE_NATIVE/metadata-queries.log" "$EVIDENCE_NATIVE/metadata-query-count.json" <<'PY'
 import json
 from pathlib import Path
 import sys
