@@ -92,7 +92,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { apiPage, type Project } from "../api";
 import BaseAlert from "../components/BaseAlert.vue";
@@ -112,8 +112,10 @@ const total = ref(0);
 const totalPages = ref(1);
 const page = ref(1);
 const activeSearch = computed(() => String(route.query.search ?? "").trim());
+let loadSequence = 0;
 
 async function load() {
+  const sequence = ++loadSequence;
   loading.value = true;
   error.value = "";
   const requestedPage = Math.max(1, Number(route.query.page) || 1);
@@ -125,15 +127,17 @@ async function load() {
   if (activeSearch.value) query.set("search", activeSearch.value);
   try {
     const result = await apiPage<Project>(`/api/v4/projects?${query}`);
+    if (sequence !== loadSequence) return;
     projects.value = result.items;
     total.value = result.total;
     totalPages.value = Math.max(1, result.totalPages);
     page.value = requestedPage;
   } catch (cause) {
+    if (sequence !== loadSequence) return;
     error.value =
       cause instanceof Error ? cause.message : "Не удалось загрузить проекты";
   } finally {
-    loading.value = false;
+    if (sequence === loadSequence) loading.value = false;
   }
 }
 
@@ -157,4 +161,7 @@ function initials(name: string) {
 }
 
 watch(() => route.query, load, { immediate: true });
+onUnmounted(() => {
+  loadSequence += 1;
+});
 </script>
