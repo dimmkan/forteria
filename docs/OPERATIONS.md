@@ -206,7 +206,7 @@ docker run -d \
   --volume forteria-stage1-data:/var/lib/forteria \
   --env FORTERIA_EXTERNAL_URL=https://git.example.com \
   --stop-timeout 45 \
-  forteria:0.4.0
+  forteria:0.4.2
 ```
 
 Здесь HTTPS завершается на доверенном proxy перед NGINX; внешние clone/web links остаются HTTPS. Development может использовать фактический local HTTP endpoint:
@@ -223,17 +223,17 @@ FORTERIA_EXTERNAL_URL=http://127.0.0.1:18080 \
 Accepted/rejected matrix для production и development, ранний отказ entrypoint, healthy valid startup и Secure cookies проверяются на реальном image:
 
 ```bash
-FORTERIA_IMAGE=forteria:0.4.0 ./scripts/stage3-external-url-e2e.sh
+FORTERIA_IMAGE=forteria:0.4.2 ./scripts/stage3-external-url-e2e.sh
 ```
 
 При upgrade из stage-1/stage-2 задайте production variable до создания нового container на прежних volumes. Старые images игнорируют эту переменную, новый image требует её; migrations и immutable repository paths от неё не зависят. E2E передаёт фактический scheme/host/port каждого test endpoint, а production fixtures используют HTTPS origin для модели TLS termination.
 
-Версия image: `forteria:0.4.0`. Миграция `000005_project_ui` additive добавляет description; обязательные stage-2 users/sessions/groups/memberships/projects/repositories сохраняются. Upgrade script также проверяет `000005`, две browser sessions и group membership на stage-2 base `6b668c588841941438f35d5f86e380485abeefdc`.
+Версия image: `forteria:0.4.2`. Миграция `000005_project_ui` additive добавляет description; обязательные stage-2 users/sessions/groups/memberships/projects/repositories сохраняются. Upgrade script также проверяет `000005`, две browser sessions и group membership на stage-2 base `6b668c588841941438f35d5f86e380485abeefdc`.
 
 ```bash
-FORTERIA_IMAGE=forteria:0.4.0 FORTERIA_PORT=18099 ./scripts/stage3-e2e.sh
-FORTERIA_IMAGE=forteria:0.4.0 FORTERIA_PORT=18100 ./scripts/stage2-upgrade-e2e.sh
-FORTERIA_IMAGE=forteria:0.4.0 FORTERIA_STAGE1_IMAGE=forteria:0.3.0 \
+FORTERIA_IMAGE=forteria:0.4.2 FORTERIA_PORT=18099 ./scripts/stage3-e2e.sh
+FORTERIA_IMAGE=forteria:0.4.2 FORTERIA_PORT=18100 ./scripts/stage2-upgrade-e2e.sh
+FORTERIA_IMAGE=forteria:0.4.2 FORTERIA_STAGE1_IMAGE=forteria:0.3.0 \
 FORTERIA_UPGRADE_BASE_KIND=stage2 \
 FORTERIA_UPGRADE_BASE_REVISION=6b668c588841941438f35d5f86e380485abeefdc \
 FORTERIA_PORT=18101 ./scripts/stage2-upgrade-e2e.sh
@@ -244,7 +244,7 @@ Stage-3 suite использует production image, настоящий Linux/Wi
 Standard production Playwright запускается только против отдельного general development/E2E target с `signup_enabled=true`:
 
 ```bash
-FORTERIA_IMAGE=forteria:0.4.0 FORTERIA_PORT=18130 \
+FORTERIA_IMAGE=forteria:0.4.2 FORTERIA_PORT=18130 \
 FORTERIA_E2E_RUN_ID=<tracked-run> ./scripts/stage3-standard-browser-e2e.sh
 ```
 
@@ -268,8 +268,8 @@ Harness детерминированно проверяет normal completion, t
 ```bash
 REVISION="$(git rev-parse HEAD)"
 git archive --format=tar HEAD | docker build \
-  --build-arg VERSION=0.4.1 --build-arg REVISION="$REVISION" \
-  --tag forteria:0.4.1 -
+  --build-arg VERSION=0.4.2 --build-arg REVISION="$REVISION" \
+  --tag forteria:0.4.2 -
 ```
 
 Project rename не создаёт redirect: старый logical Web/Git URL прекращает работать, numeric project ID и physical `relative_path` сохраняются. Delete немедленный и отличается от CE delayed deletion; tombstone сохраняет group nonempty semantics. Raw blob отдаётся streaming с `nosniff` и attachment, inline разрешён только для raster images. Repository-only PAT scopes остаются ограничены repository reads и не допускаются к general project list/show/update/delete.
@@ -279,12 +279,26 @@ Project rename не создаёт redirect: старый logical Web/Git URL п
 ```bash
 export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH"
 export DOCKER_CONTEXT=desktop-linux
-FORTERIA_IMAGE=forteria:0.4.1 FORTERIA_PORT=18094 FORTERIA_DISABLED_PORT=18095 \
+FORTERIA_IMAGE=forteria:0.4.2 FORTERIA_PORT=18094 FORTERIA_DISABLED_PORT=18095 \
 FORTERIA_E2E_RUN_ID=<tracked-run> ./scripts/stage3b-e2e.sh
 ```
 
 Runner создаёт уникально именованные production containers/volumes для `signup_enabled=true` и отдельный signup-disabled home target. Он записывает sanitized `docker-environment.txt`, проверяет OCI revision и real readiness, создаёт `epd/agents/adapters`, siblings, private resources и pagination groups, выполняет системный Git clone/push через Workhorse/Gitaly и запускает `web/playwright.stage3b.config.ts`.
 
-API matrix проверяет path-aware detail, ordered ancestors, direct/lazy children, descendant search, safe counts, stable name sort/pagination, sibling isolation, private hiding, repository-only PAT denial, role-aware project creation, last-Owner protection, trusted external URL и arbitrary ref rejection. Четыре browser tests проверяют создание project/subgroup, preselected namespace, multi-level expand/cache, latest-request-wins, breadcrumbs/back/reload/rename, self-leave, mobile drawer/focus и home centering при одной или двух кнопках.
+API matrix проверяет path-aware detail, ordered ancestors, direct/lazy children, descendant search, safe counts, stable name sort/pagination, sibling isolation, private hiding, repository-only PAT denial, role-aware project creation, last-Owner protection, trusted external URL и arbitrary ref rejection. Пять browser tests для каждой locale проверяют создание project/subgroup, preselected namespace, multi-level expand/cache, latest-request-wins, breadcrumbs/back/reload/rename, self-leave, mobile drawer/focus и home centering при одной или двух кнопках.
 
-Evidence сохраняется в `.cache/stage3b-e2e-<run>/`, включая `home-{1440,375}.png` и остальные required screenshots. Previous smoke/failure evidence не используется как release result. Release-candidate `forteria:0.4.1` собирается только из `git archive` итогового HEAD; Stage 3B marker не устанавливается автоматически.
+Evidence сохраняется в `.cache/stage3b-e2e-<run>/`, включая `home-{1440,375}-{ru,en}.png` и остальные required screenshots. Previous smoke/failure evidence не используется как release result. Release-candidate `forteria:0.4.2` собирается только из `git archive` итогового HEAD; Stage 3B marker не устанавливается автоматически.
+
+
+## Stage 3C Menu и RU/EN UI
+
+Актуальный candidate — `forteria:0.4.2`. Он сохраняет migrations и repository model предыдущих releases; upgrade Stage 2/Stage 3/Stage 3B выполняется тем же `scripts/stage2-upgrade-e2e.sh` с `FORTERIA_IMAGE=forteria:0.4.2`. Locale preference не участвует в migrations, backup/restore и PostgreSQL data ownership.
+
+```bash
+FORTERIA_IMAGE=forteria:0.4.2 FORTERIA_PORT=18110 \
+FORTERIA_E2E_RUN_ID=<tracked-run> ./scripts/stage3c-e2e.sh
+```
+
+Runner создаёт один owned production container с `signup_enabled=true`, fixture через реальные API/Gitaly/Workhorse и системный Git. Перед каждым RU/EN browser run сверяет фактические image ID и OCI revision. Standard browser и Stage 3C Menu/language/full-flow/responsive suites выполняются отдельно для `ru` и `en` на том же candidate/container. Сохраняются Menu и language screenshots на 1281×688, console/missing-key evidence и responsive measurements. После завершения owned container/volumes удаляются по точным run-ID именам; failure evidence остаётся в `.cache/stage3c-e2e-<run>/`.
+
+Для Stage 3 и Stage 3B runners browser suites также параметризованы `FORTERIA_LOCALE=ru|en`; каждый runner выполняет оба полных набора последовательно, восстанавливая свои mutated fixtures между locales без пересборки image.

@@ -1,12 +1,13 @@
 {
   "name": "forteria-web",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "build:i18n": "node scripts/build-i18n.mjs",
+    "notices:frontend": "node scripts/generate-frontend-notices.mjs .",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "test:browser": "playwright test",

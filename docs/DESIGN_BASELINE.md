@@ -64,3 +64,11 @@ Breadcrumbs строятся из ordered ancestors: Groups и каждый ance
 Anonymous HomeView объединяет logo, title, tagline и actions в одном flex hero шириной до 640px. Action group имеет `align-self: center`, `justify-content: center`, `margin-inline: auto`, wrapping и `max-width: 100%`; компенсирующие offsets отсутствуют. При `signup_enabled=false` остаётся центрированная одна кнопка.
 
 Evidence вне Git: `.cache/stage3b-e2e-*/`. Обязательные `home-{1440,375}.png`, root/nested group, expanded multi-level tree, preselected project namespace, project overview/settings, repository tree, group settings и mobile expanded tree. Browser acceptance сравнивает центры `.home-page` и `.home-actions` через `getBoundingClientRect()` с допуском 2px и проверяет overflow, drawer keyboard/focus, console/network errors.
+
+## Этап 3C
+
+Глобальное Menu использует отдельную hamburger icon button слева от Forteria lockup по `super_sidebar_toggle.vue`: tertiary 32px control, `aria-label`, `aria-expanded` и `aria-controls`. Projects/Groups удалены из постоянной topbar navigation и находятся в disclosure + `nav`; `role=menu` не применяется. Links сохраняют routes и active states, обычный Tab/Enter и дополнительные ArrowUp/ArrowDown. Escape возвращает focus на trigger, click outside и выбор закрывают navigation. Contextual group/project sidebar остаётся независимым control, включая mobile drawer и focus trap. На mobile Menu и user popover ограничены viewport и используют прежние tokens/density; увеличены touch targets Menu/context trigger до 40px.
+
+User popover содержит визуально отделённый Language block с radio-like RU/EN controls, текущим check state, roving tabindex и Arrow/Home/End keyboard interaction. Login/register используют compact variant того же компонента и общий browser-local state. Длинные английские labels переносятся без изменения routes или control structure. Home actions сохраняют центрирование с delta ≤ 2 px в RU и EN.
+
+Browser evidence включает closed/open Menu и language controls на 1281×688, responsive viewport bounds и zero horizontal overflow на 375, 768, 1024, 1281×688 и 1440, центрирование Home, console/missing-key warnings и asset 404. Оба locale runs выполняются на одном `forteria:0.4.2` candidate без пересборки.

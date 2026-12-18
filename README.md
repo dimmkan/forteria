@@ -4,7 +4,7 @@
 
 Forteria — независимая Git-платформа с собственным брендом. Go Control Plane и Vue 3 frontend работают с PostgreSQL, Gitaly и GitLab Workhorse в versioned all-in-one Docker image. Цель проекта — полный функциональный и внешний паритет со stable GitLab Community Edition под брендом Forteria.
 
-**Первый MVP завершён на этапе 3B.** Полная функциональная и визуальная идентичность GitLab CE ещё не достигнута; реализованный API и UI срез описан в [матрице совместимости](docs/COMPATIBILITY.md). Forteria не является продуктом GitLab Inc. и не заявляет аффилиацию с GitLab.
+**Первый MVP развивается на этапе 3C.** Полная функциональная и визуальная идентичность GitLab CE ещё не достигнута; реализованный API и UI срез описан в [матрице совместимости](docs/COMPATIBILITY.md). Forteria не является продуктом GitLab Inc. и не заявляет аффилиацию с GitLab.
 
 ## Реализованные возможности
 
@@ -16,7 +16,8 @@ Forteria — независимая Git-платформа с собственн
 - Создание и удаление репозиториев через официальные Gitaly RPC с состояниями `creating`, `ready`, `failed`, `deleting`, `deleted`.
 - Настоящие Git HTTP `clone`, `fetch`, `pull` и `push` через Workhorse/Gitaly с аутентификацией username + PAT.
 - Чтение branches/tags, repository tree, blobs и README, список commits и commit summary.
-- GitLab-style UI групп, проектов и репозитория: unified subgroups/projects tree, contextual navigation, hierarchy и breadcrumbs, desktop/mobile states.
+- GitLab-style UI групп, проектов и репозитория: глобальное Menu с Projects/Groups, unified subgroups/projects tree, contextual navigation, hierarchy и breadcrumbs, desktop/mobile states.
+- Полный двуязычный интерфейс RU/EN с переключателем в user popover и на login/register. Выбор применяется без reload, обновляет `<html lang>` и сохраняется только как browser-local locale preference в `localStorage`, включая logout и повторный login.
 - Health checks, structured JSON logs и request IDs.
 - Идемпотентный repository lifecycle, startup/periodic reconciliation и ручной recovery через `forteriactl repositories reconcile`.
 - Два persistent volumes, защищённые миграции, graceful shutdown, документированные upgrade/rollback и cold backup/restore.
@@ -38,10 +39,10 @@ Forteria — независимая Git-платформа с собственн
 
 ## Быстрый запуск
 
-Требуется Docker на Linux x86_64/arm64; на Windows scripts запускаются из Git Bash с Docker Desktop. Актуальная версия — `0.4.1`; GitLab/Gitaly/Workhorse baseline — `19.6.3`.
+Требуется Docker на Linux x86_64/arm64; на Windows scripts запускаются из Git Bash с Docker Desktop. Актуальная версия — `0.4.2`; GitLab/Gitaly/Workhorse baseline — `19.6.3`.
 
 ```bash
-export FORTERIA_VERSION=0.4.1
+export FORTERIA_VERSION=0.4.2
 export FORTERIA_REVISION="$(git rev-parse HEAD)"
 ./scripts/docker-build.sh
 
@@ -92,14 +93,14 @@ python -m pip install --target .cache/brand-python -r brand/requirements.txt
 python brand/check.py
 ```
 
-`setup.sh` загружает Go/npm dependencies и подготавливает development configs/secrets. Полный application stack проверяется на all-in-one image. Основной Stage 3B E2E использует реальные PostgreSQL, Gitaly, Workhorse, системный Git и production Playwright:
+`setup.sh` загружает Go/npm dependencies и подготавливает development configs/secrets. Полный application stack проверяется на all-in-one image. Stage 3C E2E использует один candidate и один production container для полных RU/EN browser runs, реальные PostgreSQL, Gitaly, Workhorse, системный Git и production Playwright:
 
 ```bash
-FORTERIA_IMAGE=forteria:0.4.1 FORTERIA_PORT=18094 FORTERIA_DISABLED_PORT=18095 \
-FORTERIA_E2E_RUN_ID=<tracked-run> ./scripts/stage3b-e2e.sh
+FORTERIA_IMAGE=forteria:0.4.2 FORTERIA_PORT=18110 \
+FORTERIA_E2E_RUN_ID=<tracked-run> ./scripts/stage3c-e2e.sh
 ```
 
-Текущий Stage 3B runner задаёт Docker Desktop context `desktop-linux`; при необходимости на Windows Docker CLI находится по пути, заданному в script. `scripts/check.sh` выполняет Go format/tests/vet и frontend format/lint/typecheck/unit tests/build. Дополнительные сценарии и evidence описаны в [docs/OPERATIONS.md](docs/OPERATIONS.md).
+Stage 3C runner проверяет неизменные image ID и OCI revision перед каждым RU/EN run и удаляет owned disposable resources после завершения. `scripts/check.sh` выполняет Go format/tests/vet и frontend format/lint/typecheck/unit tests/build; `npm --prefix web run build:i18n` отдельно проверяет production builds для RU и EN. Дополнительные сценарии и evidence описаны в [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Документация
 

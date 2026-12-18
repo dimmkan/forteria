@@ -1,6 +1,6 @@
 # Архитектура Forteria
 
-Статус: этап 3B, group/subgroup/project UI + contextual navigation; project/repository UI, browser auth, hierarchical groups и effective permissions сохранены. Целевой baseline и источники: [UPSTREAM.md](UPSTREAM.md). Forteria развивается до полного функционального и внешнего паритета со stable GitLab CE; текущий vertical slice не является реализацией всего MVP.
+Статус: этап 3C, глобальное Menu и двуязычный RU/EN UI; group/subproject navigation, project/repository UI, browser auth, hierarchical groups и effective permissions сохранены. Целевой baseline и источники: [UPSTREAM.md](UPSTREAM.md). Forteria развивается до полного функционального и внешнего паритета со stable GitLab CE; текущий vertical slice не является реализацией всего MVP.
 
 ## Компоненты
 

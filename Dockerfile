@@ -16,7 +16,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ ./cmd/
 COPY internal/ ./internal/
-ARG VERSION=0.4.1
+ARG VERSION=0.4.2
 ARG REVISION=unknown
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags "-s -w -X main.version=${VERSION} -X main.revision=${REVISION}" -o /out/forteria-server ./cmd/server && \
     CGO_ENABLED=0 GOOS=linux go build -trimpath -o /out/forteriactl ./cmd/forteriactl
@@ -25,7 +25,7 @@ FROM gitlab/gitlab-ce@sha256:e77539eb7fdda954ae9abee29c893656b3e9978e123765bab4c
 RUN test -x /opt/gitlab/embedded/bin/gitaly && test -x /opt/gitlab/embedded/bin/gitlab-workhorse
 
 FROM postgres:${POSTGRES_VERSION}-trixie@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a AS runtime
-ARG VERSION=0.4.1
+ARG VERSION=0.4.2
 ARG REVISION=unknown
 ARG GITLAB_CE_BASELINE=19.6.3
 ARG S6_OVERLAY_VERSION=3.2.1.0

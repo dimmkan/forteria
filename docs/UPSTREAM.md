@@ -143,3 +143,11 @@ Project rename сохраняет numeric project ID и immutable `repositories.
 - Group/project creation: `app/assets/javascripts/pages/groups/new/`, `app/assets/javascripts/projects/new_v2/`, `app/views/groups/new.html.haml`, `app/views/projects/new.html.haml`. Parent/namespace selector предвыбран из явного query, backend повторно применяет effective role.
 
 Shared/archived/inactive tabs, group transfer/shares, Issues, Merge Requests, CI/CD, star/fork, notifications и прочие нереализованные controls не добавляются. Этап 4 не входит в Stage 3B.
+
+## Stage 3C global Menu и localization contracts
+
+Проверка выполнена по тому же локальному archive `gitlab-v19.6.3-ee-5e8e02f03af224a43eed31863090aaccd3086c44`; pinned SHA и binary inputs не изменены.
+
+- Hamburger control и accessibility: `app/assets/javascripts/super_sidebar/components/super_sidebar_toggle.vue`, `super_topbar.vue`, `super_sidebar.vue`, `user_menu.vue`; Forteria использует disclosure + nav для обычных global links и не переносит ARIA `menu` keyboard model.
+- Responsive/focus behavior: `app/assets/stylesheets/framework/super_sidebar.scss`, `super_topbar.scss`; Forteria разделяет global Menu и существующий contextual drawer.
+- Locale catalogs и plural/date behavior реализованы через `vue-i18n` `11.5.2` и `Intl`; пользовательский locale preference хранится только в browser `localStorage`, без переноса GitLab account locale API или database schema.

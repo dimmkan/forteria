@@ -7,7 +7,7 @@ if pwd -W >/dev/null 2>&1; then ROOT_NATIVE="$(cd "$ROOT" && pwd -W)"; fi
 if ! command -v docker >/dev/null 2>&1 && [[ -x '/c/Program Files/Docker/Docker/resources/bin/docker.exe' ]]; then
   export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH"
 fi
-IMAGE="${FORTERIA_IMAGE:-forteria:0.4.0}"
+IMAGE="${FORTERIA_IMAGE:-forteria:0.4.2}"
 PORT="${FORTERIA_PORT:-18093}"
 RUN_ID="${FORTERIA_E2E_RUN_ID:?set FORTERIA_E2E_RUN_ID to the tracked release run ID}"
 NAME="forteria-stage3-standard-$RUN_ID"
