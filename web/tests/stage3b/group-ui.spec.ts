@@ -432,8 +432,10 @@ test("group, project and repository breadcrumbs survive navigation and rename", 
   await expect(
     page.getByText(tr("errors.groupNotFound"), { exact: false }),
   ).toBeVisible();
-  fixture.agents_path = "epd/agents-renamed";
-  fixture.adapters_path = "epd/agents-renamed/adapters";
+  await page.goto("/groups/epd/agents-renamed/settings");
+  await page.getByLabel("Path", { exact: true }).fill("agents");
+  await page.getByRole("button", { name: tr("common.save") }).click();
+  await expect(page).toHaveURL(/\/groups\/epd\/agents\/settings$/);
   await expectNoOverflow(page);
   expect(errors).toEqual([]);
   expect(failed).toEqual([]);

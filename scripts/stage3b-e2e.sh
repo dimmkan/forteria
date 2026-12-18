@@ -462,6 +462,7 @@ for LOCALE in ru en; do
       call owner DELETE "/api/v4/groups/$CLEANUP_GROUP_ID" '' "$TMP/browser-cleanup-group-delete.json" > /dev/null
     fi
     [[ "$(call owner PUT "/api/v4/groups/$AGENTS_ID" '{"path":"agents"}' "$TMP/browser-restore-agents.json")" == 200 ]] || fail "restore agents path for EN"
+    [[ "$(call owner POST "/api/v4/groups/$ROOT_ID/members" '{"username":"reporter","access_level":20}' "$TMP/browser-restore-reporter.json")" == 201 ]] || fail "restore reporter membership for EN"
   fi
 done
 printf 'STAGE3B_RESULT=PASS\nLOCALES=ru,en\nRUN_ID=%s\nIMAGE=%s\nREVISION=%s\nCONTAINER=%s\nDISABLED_CONTAINER=%s\nEVIDENCE=%s\n' \
