@@ -188,7 +188,7 @@ test("global Menu, keyboard model, user language control and persistence", async
   await expect(trigger).toBeFocused();
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
   await trigger.click();
-  await page.locator("#main-content").click({ position: { x: 20, y: 20 } });
+  await page.locator("#main-content").click({ position: { x: 500, y: 20 } });
   await expect(navigation).toBeHidden();
 
   await page.goto(`/${fixture.project_path}`);
