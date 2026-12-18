@@ -205,9 +205,10 @@ PRIVATE_ID="$(json_number id < "$TMP/private.json")"
 TOMBSTONE_GROUP_ID="$(json_number id < "$TMP/tombstone-group.json")"
 [[ "$(create_project "$TOMBSTONE_GROUP_ID" Delete delete-me private "$TMP/delete.json")" == 201 ]] || fail "delete project"
 DELETE_ID="$(json_number id < "$TMP/delete.json")"
+LOCALE=ru
 for width in 1440 375; do
-  [[ "$(create_project "$ROOT_ID" "Settings $width" ui-settings-$width public "$TMP/ui-settings-$width.json")" == 201 ]] || fail "UI settings $width"
-  [[ "$(create_project "$ROOT_ID" "Delete $width" ui-delete-$width public "$TMP/ui-delete-$width.json")" == 201 ]] || fail "UI delete $width"
+  [[ "$(create_project "$ROOT_ID" "Settings $width" ui-settings-$LOCALE-$width public "$TMP/ui-settings-$LOCALE-$width.json")" == 201 ]] || fail "UI settings $width"
+  [[ "$(create_project "$ROOT_ID" "Delete $width" ui-delete-$LOCALE-$width public "$TMP/ui-delete-$LOCALE-$width.json")" == 201 ]] || fail "UI delete $width"
 done
 for index in $(seq -w 1 11); do
   [[ "$(create_project 0 "Page $index" page-$index public "$TMP/page-$index.json")" == 201 ]] || fail "pagination project $index"
@@ -452,8 +453,8 @@ chmod 600 "$ROOT/.cache/stage3-browser/fixture.json"
 for LOCALE in ru en; do
   if [[ "$LOCALE" == en ]]; then
     for width in 1440 375; do
-      [[ "$(create_project "$ROOT_ID" "Settings $width" ui-settings-$width public "$TMP/ui-settings-$width-en.json")" == 201 ]] || fail "EN UI settings $width"
-      [[ "$(create_project "$ROOT_ID" "Delete $width" ui-delete-$width public "$TMP/ui-delete-$width-en.json")" == 201 ]] || fail "EN UI delete $width"
+      [[ "$(create_project "$ROOT_ID" "Settings $width" ui-settings-$LOCALE-$width public "$TMP/ui-settings-$LOCALE-$width-en.json")" == 201 ]] || fail "EN UI settings $width"
+      [[ "$(create_project "$ROOT_ID" "Delete $width" ui-delete-$LOCALE-$width public "$TMP/ui-delete-$LOCALE-$width-en.json")" == 201 ]] || fail "EN UI delete $width"
     done
   fi
   FORTERIA_BASE_URL="$BASE" FORTERIA_LOCALE="$LOCALE" FORTERIA_STAGE3_FIXTURE="$ROOT_NATIVE/.cache/stage3-browser/fixture.json" \

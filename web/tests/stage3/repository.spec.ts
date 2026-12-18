@@ -287,7 +287,7 @@ for (const width of [1440, 375]) {
     const { errors, failed } = watch(page);
     await page.setViewportSize({ width, height: 1000 });
     await login(page, fixture.maintainer, maintainerPassword);
-    await page.goto(`/stage3/ui-settings-${width}/-/settings/general`);
+    await page.goto(`/stage3/ui-settings-${locale}-${width}/-/settings/general`);
     await expect(
       page.getByLabel(tr("settings.projectName"), { exact: true }),
     ).toBeVisible();
@@ -303,18 +303,18 @@ for (const width of [1440, 375]) {
     await logout(page);
 
     await login(page, fixture.owner, password);
-    await page.goto(`/stage3/ui-settings-${width}/-/settings/general`);
+    await page.goto(`/stage3/ui-settings-${locale}-${width}/-/settings/general`);
     await page
       .getByLabel(tr("settings.description"), { exact: true })
       .fill("Updated through production browser");
     await page
       .getByLabel(tr("settings.projectPath"), { exact: true })
-      .fill(`ui-settings-${width}-renamed`);
+      .fill(`ui-settings-${locale}-${width}-renamed`);
     await page
       .getByRole("button", { name: tr("common.save"), exact: true })
       .click();
     await expect(page).toHaveURL(
-      new RegExp(`ui-settings-${width}-renamed/-/settings/general$`),
+      new RegExp(`ui-settings-${locale}-${width}-renamed/-/settings/general$`),
     );
     await expect(
       page.getByText(tr("common.saved"), { exact: true }),
@@ -342,7 +342,7 @@ for (const width of [1440, 375]) {
       .click();
     await screenshot(page, "project-settings", width);
 
-    await page.goto(`/stage3/ui-delete-${width}/-/settings/general`);
+    await page.goto(`/stage3/ui-delete-${locale}-${width}/-/settings/general`);
     await page
       .getByRole("button", { name: tr("settings.deleteProject"), exact: true })
       .click();
@@ -359,13 +359,13 @@ for (const width of [1440, 375]) {
     ).toBeDisabled();
     await page
       .getByLabel(tr("settings.fullPath"), { exact: true })
-      .fill(`stage3/ui-delete-${width}`);
+      .fill(`stage3/ui-delete-${locale}-${width}`);
     await page
       .getByRole("button", { name: tr("settings.deleteForever"), exact: true })
       .click();
     await expect(page).toHaveURL(/\/projects$/);
     await expect(
-      page.getByText(`stage3/ui-delete-${width}`, { exact: true }),
+      page.getByText(`stage3/ui-delete-${locale}-${width}`, { exact: true }),
     ).toHaveCount(0);
     await expectNoOverflow(page);
     expect(errors).toEqual([]);
