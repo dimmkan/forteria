@@ -1,0 +1,2440 @@
+Go dependencies compiled into the shipped Gitaly binary.
+
+Inventory authority: dep records from go version -m on the actual binary in
+forteria:0.4.1, image ID
+sha256:8900ff26affc85170a5000638b27a02b4b4bdcc2a2cae4ca1d118fefc0ad048d.
+Binary path: /usr/local/bin/gitaly
+Binary SHA-256: 86cf991abd6e1ef18fa6043946df3b96f5b77ab168e3fe069d230c85a03ead0b
+Dependency records: 173
+
+Every section below corresponds to one dep record in binary order. Effective module
+and version identify the actual replacement source where a replacement is present.
+Canonical source URLs resolve the exact module/version; exact source archive URLs
+identify the verified Go module archives from which the notices were obtained.
+Full license, permission, copyright and applicable NOTICE texts are stored completely
+under the referenced Notice ID in SHIPPED_GO_DEPENDENCY_LICENSES.txt; only trailing
+horizontal whitespace and newline conventions are normalized.
+The main project license and Go standard library notice are separate; no synthetic
+standard-library dependency section is included.
+
+================================================================================
+DEPENDENCY 0001
+Module: cel.dev/expr
+Version: v0.25.3
+Replacement: no
+Effective module: cel.dev/expr
+Effective version: v0.25.3
+Canonical source URL: https://pkg.go.dev/cel.dev/expr@v0.25.3
+Exact source archive: https://proxy.golang.org/cel.dev/expr/@v/v0.25.3.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0002
+Module: cloud.google.com/go
+Version: v0.123.0
+Replacement: no
+Effective module: cloud.google.com/go
+Effective version: v0.123.0
+Canonical source URL: https://pkg.go.dev/cloud.google.com/go@v0.123.0
+Exact source archive: https://proxy.golang.org/cloud.google.com/go/@v/v0.123.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0003
+Module: cloud.google.com/go/auth
+Version: v0.23.2
+Replacement: no
+Effective module: cloud.google.com/go/auth
+Effective version: v0.23.2
+Canonical source URL: https://pkg.go.dev/cloud.google.com/go/auth@v0.23.2
+Exact source archive: https://proxy.golang.org/cloud.google.com/go/auth/@v/v0.23.2.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0004
+Module: cloud.google.com/go/auth/oauth2adapt
+Version: v0.2.8
+Replacement: no
+Effective module: cloud.google.com/go/auth/oauth2adapt
+Effective version: v0.2.8
+Canonical source URL: https://pkg.go.dev/cloud.google.com/go/auth/oauth2adapt@v0.2.8
+Exact source archive: https://proxy.golang.org/cloud.google.com/go/auth/oauth2adapt/@v/v0.2.8.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0005
+Module: cloud.google.com/go/compute/metadata
+Version: v0.9.1
+Replacement: no
+Effective module: cloud.google.com/go/compute/metadata
+Effective version: v0.9.1
+Canonical source URL: https://pkg.go.dev/cloud.google.com/go/compute/metadata@v0.9.1
+Exact source archive: https://proxy.golang.org/cloud.google.com/go/compute/metadata/@v/v0.9.1.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0006
+Module: cloud.google.com/go/iam
+Version: v1.13.0
+Replacement: no
+Effective module: cloud.google.com/go/iam
+Effective version: v1.13.0
+Canonical source URL: https://pkg.go.dev/cloud.google.com/go/iam@v1.13.0
+Exact source archive: https://proxy.golang.org/cloud.google.com/go/iam/@v/v1.13.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0007
+Module: cloud.google.com/go/monitoring
+Version: v1.30.0
+Replacement: no
+Effective module: cloud.google.com/go/monitoring
+Effective version: v1.30.0
+Canonical source URL: https://pkg.go.dev/cloud.google.com/go/monitoring@v1.30.0
+Exact source archive: https://proxy.golang.org/cloud.google.com/go/monitoring/@v/v1.30.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0008
+Module: cloud.google.com/go/profiler
+Version: v0.6.0
+Replacement: no
+Effective module: cloud.google.com/go/profiler
+Effective version: v0.6.0
+Canonical source URL: https://pkg.go.dev/cloud.google.com/go/profiler@v0.6.0
+Exact source archive: https://proxy.golang.org/cloud.google.com/go/profiler/@v/v0.6.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0009
+Module: cloud.google.com/go/storage
+Version: v1.69.0
+Replacement: no
+Effective module: cloud.google.com/go/storage
+Effective version: v1.69.0
+Canonical source URL: https://pkg.go.dev/cloud.google.com/go/storage@v1.69.0
+Exact source archive: https://proxy.golang.org/cloud.google.com/go/storage/@v/v1.69.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0010
+Module: dario.cat/mergo
+Version: v1.0.0
+Replacement: no
+Effective module: dario.cat/mergo
+Effective version: v1.0.0
+Canonical source URL: https://pkg.go.dev/dario.cat/mergo@v1.0.0
+Exact source archive: https://proxy.golang.org/dario.cat/mergo/@v/v1.0.0.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0002
+
+================================================================================
+DEPENDENCY 0011
+Module: github.com/Azure/azure-sdk-for-go/sdk/azcore
+Version: v1.23.2
+Replacement: no
+Effective module: github.com/Azure/azure-sdk-for-go/sdk/azcore
+Effective version: v1.23.2
+Canonical source URL: https://pkg.go.dev/github.com/Azure/azure-sdk-for-go/sdk/azcore@v1.23.2
+Exact source archive: https://proxy.golang.org/github.com/!azure/azure-sdk-for-go/sdk/azcore/@v/v1.23.2.zip
+License: MIT
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0003
+
+================================================================================
+DEPENDENCY 0012
+Module: github.com/Azure/azure-sdk-for-go/sdk/azidentity
+Version: v1.14.1
+Replacement: no
+Effective module: github.com/Azure/azure-sdk-for-go/sdk/azidentity
+Effective version: v1.14.1
+Canonical source URL: https://pkg.go.dev/github.com/Azure/azure-sdk-for-go/sdk/azidentity@v1.14.1
+Exact source archive: https://proxy.golang.org/github.com/!azure/azure-sdk-for-go/sdk/azidentity/@v/v1.14.1.zip
+License: MIT
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0003
+
+================================================================================
+DEPENDENCY 0013
+Module: github.com/Azure/azure-sdk-for-go/sdk/internal
+Version: v1.12.0
+Replacement: no
+Effective module: github.com/Azure/azure-sdk-for-go/sdk/internal
+Effective version: v1.12.0
+Canonical source URL: https://pkg.go.dev/github.com/Azure/azure-sdk-for-go/sdk/internal@v1.12.0
+Exact source archive: https://proxy.golang.org/github.com/!azure/azure-sdk-for-go/sdk/internal/@v/v1.12.0.zip
+License: MIT
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0003
+
+================================================================================
+DEPENDENCY 0014
+Module: github.com/Azure/azure-sdk-for-go/sdk/storage/azblob
+Version: v1.8.2
+Replacement: no
+Effective module: github.com/Azure/azure-sdk-for-go/sdk/storage/azblob
+Effective version: v1.8.2
+Canonical source URL: https://pkg.go.dev/github.com/Azure/azure-sdk-for-go/sdk/storage/azblob@v1.8.2
+Exact source archive: https://proxy.golang.org/github.com/!azure/azure-sdk-for-go/sdk/storage/azblob/@v/v1.8.2.zip
+License: MIT
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0004
+
+================================================================================
+DEPENDENCY 0015
+Module: github.com/Azure/azure-sdk-for-go/sdk/storage/internal
+Version: v0.1.0
+Replacement: no
+Effective module: github.com/Azure/azure-sdk-for-go/sdk/storage/internal
+Effective version: v0.1.0
+Canonical source URL: https://pkg.go.dev/github.com/Azure/azure-sdk-for-go/sdk/storage/internal@v0.1.0
+Exact source archive: https://proxy.golang.org/github.com/!azure/azure-sdk-for-go/sdk/storage/internal/@v/v0.1.0.zip
+License: MIT
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0004
+
+================================================================================
+DEPENDENCY 0016
+Module: github.com/AzureAD/microsoft-authentication-library-for-go
+Version: v1.9.0
+Replacement: no
+Effective module: github.com/AzureAD/microsoft-authentication-library-for-go
+Effective version: v1.9.0
+Canonical source URL: https://pkg.go.dev/github.com/AzureAD/microsoft-authentication-library-for-go@v1.9.0
+Exact source archive: https://proxy.golang.org/github.com/!azure!a!d/microsoft-authentication-library-for-go/@v/v1.9.0.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0005
+
+================================================================================
+DEPENDENCY 0017
+Module: github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp
+Version: v1.37.0
+Replacement: no
+Effective module: github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp
+Effective version: v1.37.0
+Canonical source URL: https://pkg.go.dev/github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp@v1.37.0
+Exact source archive: https://proxy.golang.org/github.com/!google!cloud!platform/opentelemetry-operations-go/detectors/gcp/@v/v1.37.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0018
+Module: github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric
+Version: v0.61.0
+Replacement: no
+Effective module: github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric
+Effective version: v0.61.0
+Canonical source URL: https://pkg.go.dev/github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric@v0.61.0
+Exact source archive: https://proxy.golang.org/github.com/!google!cloud!platform/opentelemetry-operations-go/exporter/metric/@v/v0.61.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0019
+Module: github.com/GoogleCloudPlatform/opentelemetry-operations-go/internal/resourcemapping
+Version: v0.61.0
+Replacement: no
+Effective module: github.com/GoogleCloudPlatform/opentelemetry-operations-go/internal/resourcemapping
+Effective version: v0.61.0
+Canonical source URL: https://pkg.go.dev/github.com/GoogleCloudPlatform/opentelemetry-operations-go/internal/resourcemapping@v0.61.0
+Exact source archive: https://proxy.golang.org/github.com/!google!cloud!platform/opentelemetry-operations-go/internal/resourcemapping/@v/v0.61.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0020
+Module: github.com/ProtonMail/go-crypto
+Version: v1.1.6
+Replacement: yes
+Effective module: github.com/ProtonMail/go-crypto
+Effective version: v1.0.0
+Canonical source URL: https://pkg.go.dev/github.com/ProtonMail/go-crypto@v1.0.0
+Exact source archive: https://proxy.golang.org/github.com/!proton!mail/go-crypto/@v/v1.0.0.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0007
+
+================================================================================
+DEPENDENCY 0021
+Module: github.com/apache/arrow-go/v18
+Version: v18.7.0
+Replacement: no
+Effective module: github.com/apache/arrow-go/v18
+Effective version: v18.7.0
+Canonical source URL: https://pkg.go.dev/github.com/apache/arrow-go/v18@v18.7.0
+Exact source archive: https://proxy.golang.org/github.com/apache/arrow-go/v18/@v/v18.7.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt, NOTICE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0009
+
+================================================================================
+DEPENDENCY 0022
+Module: github.com/aws/aws-sdk-go-v2
+Version: v1.47.3
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2
+Effective version: v1.47.3
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2@v1.47.3
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/@v/v1.47.3.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt, NOTICE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0010
+
+================================================================================
+DEPENDENCY 0023
+Module: github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream
+Version: v1.7.22
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream
+Effective version: v1.7.22
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream@v1.7.22
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream/@v/v1.7.22.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0024
+Module: github.com/aws/aws-sdk-go-v2/config
+Version: v1.33.4
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/config
+Effective version: v1.33.4
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/config@v1.33.4
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/config/@v/v1.33.4.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0025
+Module: github.com/aws/aws-sdk-go-v2/credentials
+Version: v1.20.4
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/credentials
+Effective version: v1.20.4
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/credentials@v1.20.4
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/credentials/@v/v1.20.4.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0026
+Module: github.com/aws/aws-sdk-go-v2/feature/ec2/imds
+Version: v1.20.0
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/feature/ec2/imds
+Effective version: v1.20.0
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/feature/ec2/imds@v1.20.0
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/feature/ec2/imds/@v/v1.20.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0027
+Module: github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager
+Version: v0.4.3
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager
+Effective version: v0.4.3
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager@v0.4.3
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager/@v/v0.4.3.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0028
+Module: github.com/aws/aws-sdk-go-v2/internal/configsources
+Version: v1.5.6
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/internal/configsources
+Effective version: v1.5.6
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/internal/configsources@v1.5.6
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/internal/configsources/@v/v1.5.6.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0029
+Module: github.com/aws/aws-sdk-go-v2/internal/endpoints/v2
+Version: v2.8.6
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/internal/endpoints/v2
+Effective version: v2.8.6
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/internal/endpoints/v2@v2.8.6
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/internal/endpoints/v2/@v/v2.8.6.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0030
+Module: github.com/aws/aws-sdk-go-v2/internal/v4a
+Version: v1.5.6
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/internal/v4a
+Effective version: v1.5.6
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/internal/v4a@v1.5.6
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/internal/v4a/@v/v1.5.6.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0031
+Module: github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding
+Version: v1.13.21
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding
+Effective version: v1.13.21
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding@v1.13.21
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding/@v/v1.13.21.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0032
+Module: github.com/aws/aws-sdk-go-v2/service/internal/checksum
+Version: v1.11.7
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/service/internal/checksum
+Effective version: v1.11.7
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/service/internal/checksum@v1.11.7
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/service/internal/checksum/@v/v1.11.7.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0033
+Module: github.com/aws/aws-sdk-go-v2/service/internal/presigned-url
+Version: v1.14.6
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/service/internal/presigned-url
+Effective version: v1.14.6
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/service/internal/presigned-url@v1.14.6
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/service/internal/presigned-url/@v/v1.14.6.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0034
+Module: github.com/aws/aws-sdk-go-v2/service/internal/s3shared
+Version: v1.20.6
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/service/internal/s3shared
+Effective version: v1.20.6
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/service/internal/s3shared@v1.20.6
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/service/internal/s3shared/@v/v1.20.6.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0035
+Module: github.com/aws/aws-sdk-go-v2/service/s3
+Version: v1.114.3
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/service/s3
+Effective version: v1.114.3
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/service/s3@v1.114.3
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/service/s3/@v/v1.114.3.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0036
+Module: github.com/aws/aws-sdk-go-v2/service/signin
+Version: v1.10.0
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/service/signin
+Effective version: v1.10.0
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/service/signin@v1.10.0
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/service/signin/@v/v1.10.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0037
+Module: github.com/aws/aws-sdk-go-v2/service/sso
+Version: v1.38.0
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/service/sso
+Effective version: v1.38.0
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/service/sso@v1.38.0
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/service/sso/@v/v1.38.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0038
+Module: github.com/aws/aws-sdk-go-v2/service/ssooidc
+Version: v1.43.0
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/service/ssooidc
+Effective version: v1.43.0
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/service/ssooidc@v1.43.0
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/service/ssooidc/@v/v1.43.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0039
+Module: github.com/aws/aws-sdk-go-v2/service/sts
+Version: v1.50.0
+Replacement: no
+Effective module: github.com/aws/aws-sdk-go-v2/service/sts
+Effective version: v1.50.0
+Canonical source URL: https://pkg.go.dev/github.com/aws/aws-sdk-go-v2/service/sts@v1.50.0
+Exact source archive: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/service/sts/@v/v1.50.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0011
+
+================================================================================
+DEPENDENCY 0040
+Module: github.com/aws/smithy-go
+Version: v1.28.5
+Replacement: no
+Effective module: github.com/aws/smithy-go
+Effective version: v1.28.5
+Canonical source URL: https://pkg.go.dev/github.com/aws/smithy-go@v1.28.5
+Exact source archive: https://proxy.golang.org/github.com/aws/smithy-go/@v/v1.28.5.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE, NOTICE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0012
+
+================================================================================
+DEPENDENCY 0041
+Module: github.com/beorn7/perks
+Version: v1.0.1
+Replacement: no
+Effective module: github.com/beorn7/perks
+Effective version: v1.0.1
+Canonical source URL: https://pkg.go.dev/github.com/beorn7/perks@v1.0.1
+Exact source archive: https://proxy.golang.org/github.com/beorn7/perks/@v/v1.0.1.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0013
+
+================================================================================
+DEPENDENCY 0042
+Module: github.com/cenkalti/backoff/v5
+Version: v5.0.3
+Replacement: no
+Effective module: github.com/cenkalti/backoff/v5
+Effective version: v5.0.3
+Canonical source URL: https://pkg.go.dev/github.com/cenkalti/backoff/v5@v5.0.3
+Exact source archive: https://proxy.golang.org/github.com/cenkalti/backoff/v5/@v/v5.0.3.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0014
+
+================================================================================
+DEPENDENCY 0043
+Module: github.com/cespare/xxhash/v2
+Version: v2.3.0
+Replacement: no
+Effective module: github.com/cespare/xxhash/v2
+Effective version: v2.3.0
+Canonical source URL: https://pkg.go.dev/github.com/cespare/xxhash/v2@v2.3.0
+Exact source archive: https://proxy.golang.org/github.com/cespare/xxhash/v2/@v/v2.3.0.zip
+License: MIT
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0016
+
+================================================================================
+DEPENDENCY 0044
+Module: github.com/cilium/ebpf
+Version: v0.22.0
+Replacement: no
+Effective module: github.com/cilium/ebpf
+Effective version: v0.22.0
+Canonical source URL: https://pkg.go.dev/github.com/cilium/ebpf@v0.22.0
+Exact source archive: https://proxy.golang.org/github.com/cilium/ebpf/@v/v0.22.0.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0017
+
+================================================================================
+DEPENDENCY 0045
+Module: github.com/cloudflare/circl
+Version: v1.6.3
+Replacement: no
+Effective module: github.com/cloudflare/circl
+Effective version: v1.6.3
+Canonical source URL: https://pkg.go.dev/github.com/cloudflare/circl@v1.6.3
+Exact source archive: https://proxy.golang.org/github.com/cloudflare/circl/@v/v1.6.3.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0018
+
+================================================================================
+DEPENDENCY 0046
+Module: github.com/cloudflare/tableflip
+Version: v1.2.3
+Replacement: no
+Effective module: github.com/cloudflare/tableflip
+Effective version: v1.2.3
+Canonical source URL: https://pkg.go.dev/github.com/cloudflare/tableflip@v1.2.3
+Exact source archive: https://proxy.golang.org/github.com/cloudflare/tableflip/@v/v1.2.3.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0019
+
+================================================================================
+DEPENDENCY 0047
+Module: github.com/cncf/xds/go
+Version: v0.0.0-20260202195803-dba9d589def2
+Replacement: no
+Effective module: github.com/cncf/xds/go
+Effective version: v0.0.0-20260202195803-dba9d589def2
+Canonical source URL: https://pkg.go.dev/github.com/cncf/xds/go@v0.0.0-20260202195803-dba9d589def2
+Exact source archive: https://proxy.golang.org/github.com/cncf/xds/go/@v/v0.0.0-20260202195803-dba9d589def2.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0020
+
+================================================================================
+DEPENDENCY 0048
+Module: github.com/containerd/cgroups/v3
+Version: v3.1.3
+Replacement: no
+Effective module: github.com/containerd/cgroups/v3
+Effective version: v3.1.3
+Canonical source URL: https://pkg.go.dev/github.com/containerd/cgroups/v3@v3.1.3
+Exact source archive: https://proxy.golang.org/github.com/containerd/cgroups/v3/@v/v3.1.3.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0020
+
+================================================================================
+DEPENDENCY 0049
+Module: github.com/containerd/log
+Version: v0.1.0
+Replacement: no
+Effective module: github.com/containerd/log
+Effective version: v0.1.0
+Canonical source URL: https://pkg.go.dev/github.com/containerd/log@v0.1.0
+Exact source archive: https://proxy.golang.org/github.com/containerd/log/@v/v0.1.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0021
+
+================================================================================
+DEPENDENCY 0050
+Module: github.com/coreos/go-systemd/v22
+Version: v22.5.0
+Replacement: no
+Effective module: github.com/coreos/go-systemd/v22
+Effective version: v22.5.0
+Canonical source URL: https://pkg.go.dev/github.com/coreos/go-systemd/v22@v22.5.0
+Exact source archive: https://proxy.golang.org/github.com/coreos/go-systemd/v22/@v/v22.5.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE, NOTICE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0022
+
+================================================================================
+DEPENDENCY 0051
+Module: github.com/cyphar/filepath-securejoin
+Version: v0.6.1
+Replacement: no
+Effective module: github.com/cyphar/filepath-securejoin
+Effective version: v0.6.1
+Canonical source URL: https://pkg.go.dev/github.com/cyphar/filepath-securejoin@v0.6.1
+Exact source archive: https://proxy.golang.org/github.com/cyphar/filepath-securejoin/@v/v0.6.1.zip
+License: BSD-3-Clause AND MPL-2.0 (per-file; see COPYING.md)
+Applicable upstream files: COPYING.md, LICENSE.BSD, LICENSE.MPL-2.0
+Licensing scope: COPYING.md declares per-file BSD-3-Clause AND MPL-2.0; both complete texts are retained.
+Notice ID: GO-LICENSE-0023
+
+================================================================================
+DEPENDENCY 0052
+Module: github.com/dgraph-io/badger/v4
+Version: v4.9.6
+Replacement: no
+Effective module: github.com/dgraph-io/badger/v4
+Effective version: v4.9.6
+Canonical source URL: https://pkg.go.dev/github.com/dgraph-io/badger/v4@v4.9.6
+Exact source archive: https://proxy.golang.org/github.com/dgraph-io/badger/v4/@v/v4.9.6.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0024
+
+================================================================================
+DEPENDENCY 0053
+Module: github.com/dgraph-io/ristretto/v2
+Version: v2.2.0
+Replacement: no
+Effective module: github.com/dgraph-io/ristretto/v2
+Effective version: v2.2.0
+Canonical source URL: https://pkg.go.dev/github.com/dgraph-io/ristretto/v2@v2.2.0
+Exact source archive: https://proxy.golang.org/github.com/dgraph-io/ristretto/v2/@v/v2.2.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0024
+
+================================================================================
+DEPENDENCY 0054
+Module: github.com/dgryski/go-minhash
+Version: v0.0.0-20190315135803-ad340ca03076
+Replacement: no
+Effective module: github.com/dgryski/go-minhash
+Effective version: v0.0.0-20190315135803-ad340ca03076
+Canonical source URL: https://pkg.go.dev/github.com/dgryski/go-minhash@v0.0.0-20190315135803-ad340ca03076
+Exact source archive: https://proxy.golang.org/github.com/dgryski/go-minhash/@v/v0.0.0-20190315135803-ad340ca03076.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0025
+
+================================================================================
+DEPENDENCY 0055
+Module: github.com/docker/go-units
+Version: v0.5.0
+Replacement: no
+Effective module: github.com/docker/go-units
+Effective version: v0.5.0
+Canonical source URL: https://pkg.go.dev/github.com/docker/go-units@v0.5.0
+Exact source archive: https://proxy.golang.org/github.com/docker/go-units/@v/v0.5.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0027
+
+================================================================================
+DEPENDENCY 0056
+Module: github.com/dustin/go-humanize
+Version: v1.0.1
+Replacement: no
+Effective module: github.com/dustin/go-humanize
+Effective version: v1.0.1
+Canonical source URL: https://pkg.go.dev/github.com/dustin/go-humanize@v1.0.1
+Exact source archive: https://proxy.golang.org/github.com/dustin/go-humanize/@v/v1.0.1.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0028
+
+================================================================================
+DEPENDENCY 0057
+Module: github.com/ekzhu/minhash-lsh
+Version: v0.0.0-20190924033628-faac2c6342f8
+Replacement: no
+Effective module: github.com/ekzhu/minhash-lsh
+Effective version: v0.0.0-20190924033628-faac2c6342f8
+Canonical source URL: https://pkg.go.dev/github.com/ekzhu/minhash-lsh@v0.0.0-20190924033628-faac2c6342f8
+Exact source archive: https://proxy.golang.org/github.com/ekzhu/minhash-lsh/@v/v0.0.0-20190924033628-faac2c6342f8.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0029
+
+================================================================================
+DEPENDENCY 0058
+Module: github.com/emirpasic/gods
+Version: v1.18.1
+Replacement: no
+Effective module: github.com/emirpasic/gods
+Effective version: v1.18.1
+Canonical source URL: https://pkg.go.dev/github.com/emirpasic/gods@v1.18.1
+Exact source archive: https://proxy.golang.org/github.com/emirpasic/gods/@v/v1.18.1.zip
+License: BSD-2-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0030
+
+================================================================================
+DEPENDENCY 0059
+Module: github.com/envoyproxy/go-control-plane/envoy
+Version: v1.39.1-0.20260819172001-e6e3fd93e4be
+Replacement: no
+Effective module: github.com/envoyproxy/go-control-plane/envoy
+Effective version: v1.39.1-0.20260819172001-e6e3fd93e4be
+Canonical source URL: https://pkg.go.dev/github.com/envoyproxy/go-control-plane/envoy@v1.39.1-0.20260819172001-e6e3fd93e4be
+Exact source archive: https://proxy.golang.org/github.com/envoyproxy/go-control-plane/envoy/@v/v1.39.1-0.20260819172001-e6e3fd93e4be.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0031
+
+================================================================================
+DEPENDENCY 0060
+Module: github.com/envoyproxy/protoc-gen-validate
+Version: v1.3.3
+Replacement: no
+Effective module: github.com/envoyproxy/protoc-gen-validate
+Effective version: v1.3.3
+Canonical source URL: https://pkg.go.dev/github.com/envoyproxy/protoc-gen-validate@v1.3.3
+Exact source archive: https://proxy.golang.org/github.com/envoyproxy/protoc-gen-validate/@v/v1.3.3.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0061
+Module: github.com/felixge/httpsnoop
+Version: v1.1.0
+Replacement: no
+Effective module: github.com/felixge/httpsnoop
+Effective version: v1.1.0
+Canonical source URL: https://pkg.go.dev/github.com/felixge/httpsnoop@v1.1.0
+Exact source archive: https://proxy.golang.org/github.com/felixge/httpsnoop/@v/v1.1.0.zip
+License: MIT
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0032
+
+================================================================================
+DEPENDENCY 0062
+Module: github.com/getsentry/sentry-go
+Version: v0.50.0
+Replacement: no
+Effective module: github.com/getsentry/sentry-go
+Effective version: v0.50.0
+Canonical source URL: https://pkg.go.dev/github.com/getsentry/sentry-go@v0.50.0
+Exact source archive: https://proxy.golang.org/github.com/getsentry/sentry-go/@v/v0.50.0.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0034
+
+================================================================================
+DEPENDENCY 0063
+Module: github.com/go-enry/go-enry/v2
+Version: v2.9.6
+Replacement: no
+Effective module: github.com/go-enry/go-enry/v2
+Effective version: v2.9.6
+Canonical source URL: https://pkg.go.dev/github.com/go-enry/go-enry/v2@v2.9.6
+Exact source archive: https://proxy.golang.org/github.com/go-enry/go-enry/v2/@v/v2.9.6.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0035
+
+================================================================================
+DEPENDENCY 0064
+Module: github.com/go-enry/go-license-detector/v4
+Version: v4.3.0
+Replacement: yes
+Effective module: gitlab.com/gitlab-org/go/go-license-detector/v4
+Effective version: v4.0.0-20261013134707-1dbc97c1d106
+Canonical source URL: https://pkg.go.dev/gitlab.com/gitlab-org/go/go-license-detector/v4@v4.0.0-20261013134707-1dbc97c1d106
+Exact source archive: https://proxy.golang.org/gitlab.com/gitlab-org/go/go-license-detector/v4/@v/v4.0.0-20261013134707-1dbc97c1d106.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.md
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0108
+
+================================================================================
+DEPENDENCY 0065
+Module: github.com/go-git/gcfg
+Version: v1.5.1-0.20230307220236-3a3c6141e376
+Replacement: no
+Effective module: github.com/go-git/gcfg
+Effective version: v1.5.1-0.20230307220236-3a3c6141e376
+Canonical source URL: https://pkg.go.dev/github.com/go-git/gcfg@v1.5.1-0.20230307220236-3a3c6141e376
+Exact source archive: https://proxy.golang.org/github.com/go-git/gcfg/@v/v1.5.1-0.20230307220236-3a3c6141e376.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0036
+
+================================================================================
+DEPENDENCY 0066
+Module: github.com/go-git/go-billy/v5
+Version: v5.9.0
+Replacement: no
+Effective module: github.com/go-git/go-billy/v5
+Effective version: v5.9.0
+Canonical source URL: https://pkg.go.dev/github.com/go-git/go-billy/v5@v5.9.0
+Exact source archive: https://proxy.golang.org/github.com/go-git/go-billy/v5/@v/v5.9.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0037
+
+================================================================================
+DEPENDENCY 0067
+Module: github.com/go-git/go-git/v5
+Version: v5.19.2
+Replacement: no
+Effective module: github.com/go-git/go-git/v5
+Effective version: v5.19.2
+Canonical source URL: https://pkg.go.dev/github.com/go-git/go-git/v5@v5.19.2
+Exact source archive: https://proxy.golang.org/github.com/go-git/go-git/v5/@v/v5.19.2.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0038
+
+================================================================================
+DEPENDENCY 0068
+Module: github.com/go-gorp/gorp/v3
+Version: v3.1.0
+Replacement: no
+Effective module: github.com/go-gorp/gorp/v3
+Effective version: v3.1.0
+Canonical source URL: https://pkg.go.dev/github.com/go-gorp/gorp/v3@v3.1.0
+Exact source archive: https://proxy.golang.org/github.com/go-gorp/gorp/v3/@v/v3.1.0.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0039
+
+================================================================================
+DEPENDENCY 0069
+Module: github.com/go-jose/go-jose/v4
+Version: v4.1.5
+Replacement: no
+Effective module: github.com/go-jose/go-jose/v4
+Effective version: v4.1.5
+Canonical source URL: https://pkg.go.dev/github.com/go-jose/go-jose/v4@v4.1.5
+Exact source archive: https://proxy.golang.org/github.com/go-jose/go-jose/v4/@v/v4.1.5.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0070
+Module: github.com/go-logr/logr
+Version: v1.4.4
+Replacement: no
+Effective module: github.com/go-logr/logr
+Effective version: v1.4.4
+Canonical source URL: https://pkg.go.dev/github.com/go-logr/logr@v1.4.4
+Exact source archive: https://proxy.golang.org/github.com/go-logr/logr/@v/v1.4.4.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0031
+
+================================================================================
+DEPENDENCY 0071
+Module: github.com/go-logr/stdr
+Version: v1.2.2
+Replacement: no
+Effective module: github.com/go-logr/stdr
+Effective version: v1.2.2
+Canonical source URL: https://pkg.go.dev/github.com/go-logr/stdr@v1.2.2
+Exact source archive: https://proxy.golang.org/github.com/go-logr/stdr/@v/v1.2.2.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0020
+
+================================================================================
+DEPENDENCY 0072
+Module: github.com/goccy/go-json
+Version: v0.10.6
+Replacement: no
+Effective module: github.com/goccy/go-json
+Effective version: v0.10.6
+Canonical source URL: https://pkg.go.dev/github.com/goccy/go-json@v0.10.6
+Exact source archive: https://proxy.golang.org/github.com/goccy/go-json/@v/v0.10.6.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0042
+
+================================================================================
+DEPENDENCY 0073
+Module: github.com/godbus/dbus/v5
+Version: v5.1.0
+Replacement: no
+Effective module: github.com/godbus/dbus/v5
+Effective version: v5.1.0
+Canonical source URL: https://pkg.go.dev/github.com/godbus/dbus/v5@v5.1.0
+Exact source archive: https://proxy.golang.org/github.com/godbus/dbus/v5/@v/v5.1.0.zip
+License: BSD-2-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0043
+
+================================================================================
+DEPENDENCY 0074
+Module: github.com/golang-jwt/jwt/v5
+Version: v5.3.1
+Replacement: no
+Effective module: github.com/golang-jwt/jwt/v5
+Effective version: v5.3.1
+Canonical source URL: https://pkg.go.dev/github.com/golang-jwt/jwt/v5@v5.3.1
+Exact source archive: https://proxy.golang.org/github.com/golang-jwt/jwt/v5/@v/v5.3.1.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0044
+
+================================================================================
+DEPENDENCY 0075
+Module: github.com/golang/groupcache
+Version: v0.0.0-20241129210726-2c02b8208cf8
+Replacement: no
+Effective module: github.com/golang/groupcache
+Effective version: v0.0.0-20241129210726-2c02b8208cf8
+Canonical source URL: https://pkg.go.dev/github.com/golang/groupcache@v0.0.0-20241129210726-2c02b8208cf8
+Exact source archive: https://proxy.golang.org/github.com/golang/groupcache/@v/v0.0.0-20241129210726-2c02b8208cf8.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0046
+
+================================================================================
+DEPENDENCY 0076
+Module: github.com/golang/protobuf
+Version: v1.5.4
+Replacement: no
+Effective module: github.com/golang/protobuf
+Effective version: v1.5.4
+Canonical source URL: https://pkg.go.dev/github.com/golang/protobuf@v1.5.4
+Exact source archive: https://proxy.golang.org/github.com/golang/protobuf/@v/v1.5.4.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0047
+
+================================================================================
+DEPENDENCY 0077
+Module: github.com/google/flatbuffers
+Version: v25.12.19+incompatible
+Replacement: no
+Effective module: github.com/google/flatbuffers
+Effective version: v25.12.19+incompatible
+Canonical source URL: https://pkg.go.dev/github.com/google/flatbuffers@v25.12.19+incompatible
+Exact source archive: https://proxy.golang.org/github.com/google/flatbuffers/@v/v25.12.19+incompatible.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0078
+Module: github.com/google/go-cmp
+Version: v0.7.0
+Replacement: no
+Effective module: github.com/google/go-cmp
+Effective version: v0.7.0
+Canonical source URL: https://pkg.go.dev/github.com/google/go-cmp@v0.7.0
+Exact source archive: https://proxy.golang.org/github.com/google/go-cmp/@v/v0.7.0.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0048
+
+================================================================================
+DEPENDENCY 0079
+Module: github.com/google/pprof
+Version: v0.0.0-20260402051712-545e8a4df936
+Replacement: no
+Effective module: github.com/google/pprof
+Effective version: v0.0.0-20260402051712-545e8a4df936
+Canonical source URL: https://pkg.go.dev/github.com/google/pprof@v0.0.0-20260402051712-545e8a4df936
+Exact source archive: https://proxy.golang.org/github.com/google/pprof/@v/v0.0.0-20260402051712-545e8a4df936.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0080
+Module: github.com/google/s2a-go
+Version: v0.1.9
+Replacement: no
+Effective module: github.com/google/s2a-go
+Effective version: v0.1.9
+Canonical source URL: https://pkg.go.dev/github.com/google/s2a-go@v0.1.9
+Exact source archive: https://proxy.golang.org/github.com/google/s2a-go/@v/v0.1.9.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE.md
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0050
+
+================================================================================
+DEPENDENCY 0081
+Module: github.com/google/uuid
+Version: v1.6.0
+Replacement: no
+Effective module: github.com/google/uuid
+Effective version: v1.6.0
+Canonical source URL: https://pkg.go.dev/github.com/google/uuid@v1.6.0
+Exact source archive: https://proxy.golang.org/github.com/google/uuid/@v/v1.6.0.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0051
+
+================================================================================
+DEPENDENCY 0082
+Module: github.com/google/wire
+Version: v0.7.0
+Replacement: no
+Effective module: github.com/google/wire
+Effective version: v0.7.0
+Canonical source URL: https://pkg.go.dev/github.com/google/wire@v0.7.0
+Exact source archive: https://proxy.golang.org/github.com/google/wire/@v/v0.7.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0083
+Module: github.com/googleapis/enterprise-certificate-proxy
+Version: v0.3.21
+Replacement: no
+Effective module: github.com/googleapis/enterprise-certificate-proxy
+Effective version: v0.3.21
+Canonical source URL: https://pkg.go.dev/github.com/googleapis/enterprise-certificate-proxy@v0.3.21
+Exact source archive: https://proxy.golang.org/github.com/googleapis/enterprise-certificate-proxy/@v/v0.3.21.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0084
+Module: github.com/googleapis/gax-go/v2
+Version: v2.26.2
+Replacement: no
+Effective module: github.com/googleapis/gax-go/v2
+Effective version: v2.26.2
+Canonical source URL: https://pkg.go.dev/github.com/googleapis/gax-go/v2@v2.26.2
+Exact source archive: https://proxy.golang.org/github.com/googleapis/gax-go/v2/@v/v2.26.2.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0052
+
+================================================================================
+DEPENDENCY 0085
+Module: github.com/grpc-ecosystem/go-grpc-middleware
+Version: v1.4.0
+Replacement: no
+Effective module: github.com/grpc-ecosystem/go-grpc-middleware
+Effective version: v1.4.0
+Canonical source URL: https://pkg.go.dev/github.com/grpc-ecosystem/go-grpc-middleware@v1.4.0
+Exact source archive: https://proxy.golang.org/github.com/grpc-ecosystem/go-grpc-middleware/@v/v1.4.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0054
+
+================================================================================
+DEPENDENCY 0086
+Module: github.com/grpc-ecosystem/go-grpc-middleware/v2
+Version: v2.3.4
+Replacement: no
+Effective module: github.com/grpc-ecosystem/go-grpc-middleware/v2
+Effective version: v2.3.4
+Canonical source URL: https://pkg.go.dev/github.com/grpc-ecosystem/go-grpc-middleware/v2@v2.3.4
+Exact source archive: https://proxy.golang.org/github.com/grpc-ecosystem/go-grpc-middleware/v2/@v/v2.3.4.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0054
+
+================================================================================
+DEPENDENCY 0087
+Module: github.com/grpc-ecosystem/go-grpc-prometheus
+Version: v1.2.0
+Replacement: no
+Effective module: github.com/grpc-ecosystem/go-grpc-prometheus
+Effective version: v1.2.0
+Canonical source URL: https://pkg.go.dev/github.com/grpc-ecosystem/go-grpc-prometheus@v1.2.0
+Exact source archive: https://proxy.golang.org/github.com/grpc-ecosystem/go-grpc-prometheus/@v/v1.2.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0054
+
+================================================================================
+DEPENDENCY 0088
+Module: github.com/grpc-ecosystem/grpc-gateway/v2
+Version: v2.30.0
+Replacement: no
+Effective module: github.com/grpc-ecosystem/grpc-gateway/v2
+Effective version: v2.30.0
+Canonical source URL: https://pkg.go.dev/github.com/grpc-ecosystem/grpc-gateway/v2@v2.30.0
+Exact source archive: https://proxy.golang.org/github.com/grpc-ecosystem/grpc-gateway/v2/@v/v2.30.0.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0055
+
+================================================================================
+DEPENDENCY 0089
+Module: github.com/hashicorp/go-uuid
+Version: v1.0.3
+Replacement: no
+Effective module: github.com/hashicorp/go-uuid
+Effective version: v1.0.3
+Canonical source URL: https://pkg.go.dev/github.com/hashicorp/go-uuid@v1.0.3
+Exact source archive: https://proxy.golang.org/github.com/hashicorp/go-uuid/@v/v1.0.3.zip
+License: MPL-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0058
+
+================================================================================
+DEPENDENCY 0090
+Module: github.com/hashicorp/golang-lru/v2
+Version: v2.0.7
+Replacement: no
+Effective module: github.com/hashicorp/golang-lru/v2
+Effective version: v2.0.7
+Canonical source URL: https://pkg.go.dev/github.com/hashicorp/golang-lru/v2@v2.0.7
+Exact source archive: https://proxy.golang.org/github.com/hashicorp/golang-lru/v2/@v/v2.0.7.zip
+License: MPL-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0059
+
+================================================================================
+DEPENDENCY 0091
+Module: github.com/hashicorp/yamux
+Version: v0.1.2-0.20220728231024-8f49b6f63f18
+Replacement: no
+Effective module: github.com/hashicorp/yamux
+Effective version: v0.1.2-0.20220728231024-8f49b6f63f18
+Canonical source URL: https://pkg.go.dev/github.com/hashicorp/yamux@v0.1.2-0.20220728231024-8f49b6f63f18
+Exact source archive: https://proxy.golang.org/github.com/hashicorp/yamux/@v/v0.1.2-0.20220728231024-8f49b6f63f18.zip
+License: MPL-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0060
+
+================================================================================
+DEPENDENCY 0092
+Module: github.com/hhatto/gorst
+Version: v0.0.0-20181029133204-ca9f730cac5b
+Replacement: no
+Effective module: github.com/hhatto/gorst
+Effective version: v0.0.0-20181029133204-ca9f730cac5b
+Canonical source URL: https://pkg.go.dev/github.com/hhatto/gorst@v0.0.0-20181029133204-ca9f730cac5b
+Exact source archive: https://proxy.golang.org/github.com/hhatto/gorst/@v/v0.0.0-20181029133204-ca9f730cac5b.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0061
+
+================================================================================
+DEPENDENCY 0093
+Module: github.com/jackc/pgpassfile
+Version: v1.0.0
+Replacement: no
+Effective module: github.com/jackc/pgpassfile
+Effective version: v1.0.0
+Canonical source URL: https://pkg.go.dev/github.com/jackc/pgpassfile@v1.0.0
+Exact source archive: https://proxy.golang.org/github.com/jackc/pgpassfile/@v/v1.0.0.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0062
+
+================================================================================
+DEPENDENCY 0094
+Module: github.com/jackc/pgservicefile
+Version: v0.0.0-20240606120523-5a60cdf6a761
+Replacement: no
+Effective module: github.com/jackc/pgservicefile
+Effective version: v0.0.0-20240606120523-5a60cdf6a761
+Canonical source URL: https://pkg.go.dev/github.com/jackc/pgservicefile@v0.0.0-20240606120523-5a60cdf6a761
+Exact source archive: https://proxy.golang.org/github.com/jackc/pgservicefile/@v/v0.0.0-20240606120523-5a60cdf6a761.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0063
+
+================================================================================
+DEPENDENCY 0095
+Module: github.com/jackc/pgx/v5
+Version: v5.11.0
+Replacement: no
+Effective module: github.com/jackc/pgx/v5
+Effective version: v5.11.0
+Canonical source URL: https://pkg.go.dev/github.com/jackc/pgx/v5@v5.11.0
+Exact source archive: https://proxy.golang.org/github.com/jackc/pgx/v5/@v/v5.11.0.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0064
+
+================================================================================
+DEPENDENCY 0096
+Module: github.com/jackc/puddle/v2
+Version: v2.2.2
+Replacement: no
+Effective module: github.com/jackc/puddle/v2
+Effective version: v2.2.2
+Canonical source URL: https://pkg.go.dev/github.com/jackc/puddle/v2@v2.2.2
+Exact source archive: https://proxy.golang.org/github.com/jackc/puddle/v2/@v/v2.2.2.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0065
+
+================================================================================
+DEPENDENCY 0097
+Module: github.com/jbenet/go-context
+Version: v0.0.0-20150711004518-d14ea06fba99
+Replacement: no
+Effective module: github.com/jbenet/go-context
+Effective version: v0.0.0-20150711004518-d14ea06fba99
+Canonical source URL: https://pkg.go.dev/github.com/jbenet/go-context@v0.0.0-20150711004518-d14ea06fba99
+Exact source archive: https://proxy.golang.org/github.com/jbenet/go-context/@v/v0.0.0-20150711004518-d14ea06fba99.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0066
+
+================================================================================
+DEPENDENCY 0098
+Module: github.com/jdkato/prose
+Version: v1.2.1
+Replacement: no
+Effective module: github.com/jdkato/prose
+Effective version: v1.2.1
+Canonical source URL: https://pkg.go.dev/github.com/jdkato/prose@v1.2.1
+Exact source archive: https://proxy.golang.org/github.com/jdkato/prose/@v/v1.2.1.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0067
+
+================================================================================
+DEPENDENCY 0099
+Module: github.com/kevinburke/ssh_config
+Version: v1.2.0
+Replacement: no
+Effective module: github.com/kevinburke/ssh_config
+Effective version: v1.2.0
+Canonical source URL: https://pkg.go.dev/github.com/kevinburke/ssh_config@v1.2.0
+Exact source archive: https://proxy.golang.org/github.com/kevinburke/ssh_config/@v/v1.2.0.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0069
+
+================================================================================
+DEPENDENCY 0100
+Module: github.com/klauspost/compress
+Version: v1.20.1
+Replacement: no
+Effective module: github.com/klauspost/compress
+Effective version: v1.20.1
+Canonical source URL: https://pkg.go.dev/github.com/klauspost/compress@v1.20.1
+Exact source archive: https://proxy.golang.org/github.com/klauspost/compress/@v/v1.20.1.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0070
+
+================================================================================
+DEPENDENCY 0101
+Module: github.com/klauspost/cpuid/v2
+Version: v2.4.0
+Replacement: no
+Effective module: github.com/klauspost/cpuid/v2
+Effective version: v2.4.0
+Canonical source URL: https://pkg.go.dev/github.com/klauspost/cpuid/v2@v2.4.0
+Exact source archive: https://proxy.golang.org/github.com/klauspost/cpuid/v2/@v/v2.4.0.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0071
+
+================================================================================
+DEPENDENCY 0102
+Module: github.com/kylelemons/godebug
+Version: v1.1.0
+Replacement: no
+Effective module: github.com/kylelemons/godebug
+Effective version: v1.1.0
+Canonical source URL: https://pkg.go.dev/github.com/kylelemons/godebug@v1.1.0
+Exact source archive: https://proxy.golang.org/github.com/kylelemons/godebug/@v/v1.1.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0103
+Module: github.com/libp2p/go-buffer-pool
+Version: v0.0.2
+Replacement: no
+Effective module: github.com/libp2p/go-buffer-pool
+Effective version: v0.0.2
+Canonical source URL: https://pkg.go.dev/github.com/libp2p/go-buffer-pool@v0.0.2
+Exact source archive: https://proxy.golang.org/github.com/libp2p/go-buffer-pool/@v/v0.0.2.zip
+License: MIT AND BSD-3-Clause (see LICENSE-BSD file scope)
+Applicable upstream files: LICENSE, LICENSE-BSD
+Licensing scope: LICENSE-BSD explicitly applies to buffer.go and buffer_test.go; both licenses are retained.
+Notice ID: GO-LICENSE-0072
+
+================================================================================
+DEPENDENCY 0104
+Module: github.com/libp2p/go-yamux/v5
+Version: v5.1.0
+Replacement: no
+Effective module: github.com/libp2p/go-yamux/v5
+Effective version: v5.1.0
+Canonical source URL: https://pkg.go.dev/github.com/libp2p/go-yamux/v5@v5.1.0
+Exact source archive: https://proxy.golang.org/github.com/libp2p/go-yamux/v5/@v/v5.1.0.zip
+License: MPL-2.0 AND BSD-3-Clause (BSD applies to deadline.go)
+Applicable upstream files: LICENSE, LICENSE-BSD
+Licensing scope: deadline.go identifies LICENSE-BSD; the remaining project license and BSD text are retained.
+Notice ID: GO-LICENSE-0073
+
+================================================================================
+DEPENDENCY 0105
+Module: github.com/mattn/go-sqlite3
+Version: v1.14.52
+Replacement: no
+Effective module: github.com/mattn/go-sqlite3
+Effective version: v1.14.52
+Canonical source URL: https://pkg.go.dev/github.com/mattn/go-sqlite3@v1.14.52
+Exact source archive: https://proxy.golang.org/github.com/mattn/go-sqlite3/@v/v1.14.52.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0074
+
+================================================================================
+DEPENDENCY 0106
+Module: github.com/miekg/dns
+Version: v1.1.73
+Replacement: no
+Effective module: github.com/miekg/dns
+Effective version: v1.1.73
+Canonical source URL: https://pkg.go.dev/github.com/miekg/dns@v1.1.73
+Exact source archive: https://proxy.golang.org/github.com/miekg/dns/@v/v1.1.73.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0075
+
+================================================================================
+DEPENDENCY 0107
+Module: github.com/moby/sys/userns
+Version: v0.1.0
+Replacement: no
+Effective module: github.com/moby/sys/userns
+Effective version: v0.1.0
+Canonical source URL: https://pkg.go.dev/github.com/moby/sys/userns@v0.1.0
+Exact source archive: https://proxy.golang.org/github.com/moby/sys/userns/@v/v0.1.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0108
+Module: github.com/montanaflynn/stats
+Version: v0.7.0
+Replacement: no
+Effective module: github.com/montanaflynn/stats
+Effective version: v0.7.0
+Canonical source URL: https://pkg.go.dev/github.com/montanaflynn/stats@v0.7.0
+Exact source archive: https://proxy.golang.org/github.com/montanaflynn/stats/@v/v0.7.0.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0077
+
+================================================================================
+DEPENDENCY 0109
+Module: github.com/munnerz/goautoneg
+Version: v0.0.0-20191010083416-a7dc8b61c822
+Replacement: no
+Effective module: github.com/munnerz/goautoneg
+Effective version: v0.0.0-20191010083416-a7dc8b61c822
+Canonical source URL: https://pkg.go.dev/github.com/munnerz/goautoneg@v0.0.0-20191010083416-a7dc8b61c822
+Exact source archive: https://proxy.golang.org/github.com/munnerz/goautoneg/@v/v0.0.0-20191010083416-a7dc8b61c822.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0078
+
+================================================================================
+DEPENDENCY 0110
+Module: github.com/oklog/ulid/v2
+Version: v2.1.2
+Replacement: no
+Effective module: github.com/oklog/ulid/v2
+Effective version: v2.1.2
+Canonical source URL: https://pkg.go.dev/github.com/oklog/ulid/v2@v2.1.2
+Exact source archive: https://proxy.golang.org/github.com/oklog/ulid/v2/@v/v2.1.2.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0020
+
+================================================================================
+DEPENDENCY 0111
+Module: github.com/opencontainers/runtime-spec
+Version: v1.3.0
+Replacement: no
+Effective module: github.com/opencontainers/runtime-spec
+Effective version: v1.3.0
+Canonical source URL: https://pkg.go.dev/github.com/opencontainers/runtime-spec@v1.3.0
+Exact source archive: https://proxy.golang.org/github.com/opencontainers/runtime-spec/@v/v1.3.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0079
+
+================================================================================
+DEPENDENCY 0112
+Module: github.com/pandatix/go-abnf
+Version: v0.5.1
+Replacement: no
+Effective module: github.com/pandatix/go-abnf
+Effective version: v0.5.1
+Canonical source URL: https://pkg.go.dev/github.com/pandatix/go-abnf@v0.5.1
+Exact source archive: https://proxy.golang.org/github.com/pandatix/go-abnf/@v/v0.5.1.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0081
+
+================================================================================
+DEPENDENCY 0113
+Module: github.com/pelletier/go-toml/v2
+Version: v2.4.3
+Replacement: no
+Effective module: github.com/pelletier/go-toml/v2
+Effective version: v2.4.3
+Canonical source URL: https://pkg.go.dev/github.com/pelletier/go-toml/v2@v2.4.3
+Exact source archive: https://proxy.golang.org/github.com/pelletier/go-toml/v2/@v/v2.4.3.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0082
+
+================================================================================
+DEPENDENCY 0114
+Module: github.com/pierrec/lz4/v4
+Version: v4.1.28
+Replacement: no
+Effective module: github.com/pierrec/lz4/v4
+Effective version: v4.1.28
+Canonical source URL: https://pkg.go.dev/github.com/pierrec/lz4/v4@v4.1.28
+Exact source archive: https://proxy.golang.org/github.com/pierrec/lz4/v4/@v/v4.1.28.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0083
+
+================================================================================
+DEPENDENCY 0115
+Module: github.com/pjbgf/sha1cd
+Version: v0.6.0
+Replacement: no
+Effective module: github.com/pjbgf/sha1cd
+Effective version: v0.6.0
+Canonical source URL: https://pkg.go.dev/github.com/pjbgf/sha1cd@v0.6.0
+Exact source archive: https://proxy.golang.org/github.com/pjbgf/sha1cd/@v/v0.6.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0084
+
+================================================================================
+DEPENDENCY 0116
+Module: github.com/pkg/browser
+Version: v0.0.0-20240102092130-5ac0b6a4141c
+Replacement: no
+Effective module: github.com/pkg/browser
+Effective version: v0.0.0-20240102092130-5ac0b6a4141c
+Canonical source URL: https://pkg.go.dev/github.com/pkg/browser@v0.0.0-20240102092130-5ac0b6a4141c
+Exact source archive: https://proxy.golang.org/github.com/pkg/browser/@v/v0.0.0-20240102092130-5ac0b6a4141c.zip
+License: BSD-2-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0085
+
+================================================================================
+DEPENDENCY 0117
+Module: github.com/prometheus/client_golang
+Version: v1.25.0
+Replacement: no
+Effective module: github.com/prometheus/client_golang
+Effective version: v1.25.0
+Canonical source URL: https://pkg.go.dev/github.com/prometheus/client_golang@v1.25.0
+Exact source archive: https://proxy.golang.org/github.com/prometheus/client_golang/@v/v1.25.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE, NOTICE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0087
+
+================================================================================
+DEPENDENCY 0118
+Module: github.com/prometheus/client_model
+Version: v0.6.3
+Replacement: no
+Effective module: github.com/prometheus/client_model
+Effective version: v0.6.3
+Canonical source URL: https://pkg.go.dev/github.com/prometheus/client_model@v0.6.3
+Exact source archive: https://proxy.golang.org/github.com/prometheus/client_model/@v/v0.6.3.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE, NOTICE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0088
+
+================================================================================
+DEPENDENCY 0119
+Module: github.com/prometheus/common
+Version: v0.73.0
+Replacement: no
+Effective module: github.com/prometheus/common
+Effective version: v0.73.0
+Canonical source URL: https://pkg.go.dev/github.com/prometheus/common@v0.73.0
+Exact source archive: https://proxy.golang.org/github.com/prometheus/common/@v/v0.73.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE, NOTICE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0089
+
+================================================================================
+DEPENDENCY 0120
+Module: github.com/prometheus/procfs
+Version: v0.22.0
+Replacement: no
+Effective module: github.com/prometheus/procfs
+Effective version: v0.22.0
+Canonical source URL: https://pkg.go.dev/github.com/prometheus/procfs@v0.22.0
+Exact source archive: https://proxy.golang.org/github.com/prometheus/procfs/@v/v0.22.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE, NOTICE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0090
+
+================================================================================
+DEPENDENCY 0121
+Module: github.com/rubenv/sql-migrate
+Version: v1.8.1
+Replacement: no
+Effective module: github.com/rubenv/sql-migrate
+Effective version: v1.8.1
+Canonical source URL: https://pkg.go.dev/github.com/rubenv/sql-migrate@v1.8.1
+Exact source archive: https://proxy.golang.org/github.com/rubenv/sql-migrate/@v/v1.8.1.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0093
+
+================================================================================
+DEPENDENCY 0122
+Module: github.com/russross/blackfriday/v2
+Version: v2.1.0
+Replacement: no
+Effective module: github.com/russross/blackfriday/v2
+Effective version: v2.1.0
+Canonical source URL: https://pkg.go.dev/github.com/russross/blackfriday/v2@v2.1.0
+Exact source archive: https://proxy.golang.org/github.com/russross/blackfriday/v2/@v/v2.1.0.zip
+License: BSD-2-Clause
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0094
+
+================================================================================
+DEPENDENCY 0123
+Module: github.com/sebest/xff
+Version: v0.0.0-20210106013422-671bd2870b3a
+Replacement: no
+Effective module: github.com/sebest/xff
+Effective version: v0.0.0-20210106013422-671bd2870b3a
+Canonical source URL: https://pkg.go.dev/github.com/sebest/xff@v0.0.0-20210106013422-671bd2870b3a
+Exact source archive: https://proxy.golang.org/github.com/sebest/xff/@v/v0.0.0-20210106013422-671bd2870b3a.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0095
+
+================================================================================
+DEPENDENCY 0124
+Module: github.com/sergi/go-diff
+Version: v1.3.2-0.20230802210424-5b0b94c5c0d3
+Replacement: no
+Effective module: github.com/sergi/go-diff
+Effective version: v1.3.2-0.20230802210424-5b0b94c5c0d3
+Canonical source URL: https://pkg.go.dev/github.com/sergi/go-diff@v1.3.2-0.20230802210424-5b0b94c5c0d3
+Exact source archive: https://proxy.golang.org/github.com/sergi/go-diff/@v/v1.3.2-0.20230802210424-5b0b94c5c0d3.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0098
+
+================================================================================
+DEPENDENCY 0125
+Module: github.com/shogo82148/go-shuffle
+Version: v1.0.1
+Replacement: no
+Effective module: github.com/shogo82148/go-shuffle
+Effective version: v1.0.1
+Canonical source URL: https://pkg.go.dev/github.com/shogo82148/go-shuffle@v1.0.1
+Exact source archive: https://proxy.golang.org/github.com/shogo82148/go-shuffle/@v/v1.0.1.zip
+License: MIT
+Applicable upstream files: LICENSE.md
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0099
+
+================================================================================
+DEPENDENCY 0126
+Module: github.com/sirupsen/logrus
+Version: v1.10.2
+Replacement: no
+Effective module: github.com/sirupsen/logrus
+Effective version: v1.10.2
+Canonical source URL: https://pkg.go.dev/github.com/sirupsen/logrus@v1.10.2
+Exact source archive: https://proxy.golang.org/github.com/sirupsen/logrus/@v/v1.10.2.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0100
+
+================================================================================
+DEPENDENCY 0127
+Module: github.com/skeema/knownhosts
+Version: v1.3.1
+Replacement: no
+Effective module: github.com/skeema/knownhosts
+Effective version: v1.3.1
+Canonical source URL: https://pkg.go.dev/github.com/skeema/knownhosts@v1.3.1
+Exact source archive: https://proxy.golang.org/github.com/skeema/knownhosts/@v/v1.3.1.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE, NOTICE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0101
+
+================================================================================
+DEPENDENCY 0128
+Module: github.com/spiffe/go-spiffe/v2
+Version: v2.8.1
+Replacement: no
+Effective module: github.com/spiffe/go-spiffe/v2
+Effective version: v2.8.1
+Canonical source URL: https://pkg.go.dev/github.com/spiffe/go-spiffe/v2@v2.8.1
+Exact source archive: https://proxy.golang.org/github.com/spiffe/go-spiffe/v2/@v/v2.8.1.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0020
+
+================================================================================
+DEPENDENCY 0129
+Module: github.com/stretchr/testify
+Version: v1.12.1
+Replacement: no
+Effective module: github.com/stretchr/testify
+Effective version: v1.12.1
+Canonical source URL: https://pkg.go.dev/github.com/stretchr/testify@v1.12.1
+Exact source archive: https://proxy.golang.org/github.com/stretchr/testify/@v/v1.12.1.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0102
+
+================================================================================
+DEPENDENCY 0130
+Module: github.com/urfave/cli/v3
+Version: v3.14.0
+Replacement: no
+Effective module: github.com/urfave/cli/v3
+Effective version: v3.14.0
+Canonical source URL: https://pkg.go.dev/github.com/urfave/cli/v3@v3.14.0
+Exact source archive: https://proxy.golang.org/github.com/urfave/cli/v3/@v/v3.14.0.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0103
+
+================================================================================
+DEPENDENCY 0131
+Module: github.com/xanzy/ssh-agent
+Version: v0.3.3
+Replacement: no
+Effective module: github.com/xanzy/ssh-agent
+Effective version: v0.3.3
+Canonical source URL: https://pkg.go.dev/github.com/xanzy/ssh-agent@v0.3.3
+Exact source archive: https://proxy.golang.org/github.com/xanzy/ssh-agent/@v/v0.3.3.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0104
+
+================================================================================
+DEPENDENCY 0132
+Module: github.com/zeebo/xxh3
+Version: v1.1.0
+Replacement: no
+Effective module: github.com/zeebo/xxh3
+Effective version: v1.1.0
+Canonical source URL: https://pkg.go.dev/github.com/zeebo/xxh3@v1.1.0
+Exact source archive: https://proxy.golang.org/github.com/zeebo/xxh3/@v/v1.1.0.zip
+License: BSD-2-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0106
+
+================================================================================
+DEPENDENCY 0133
+Module: gitlab.com/gitlab-org/go/reopen
+Version: v1.0.0
+Replacement: no
+Effective module: gitlab.com/gitlab-org/go/reopen
+Effective version: v1.0.0
+Canonical source URL: https://pkg.go.dev/gitlab.com/gitlab-org/go/reopen@v1.0.0
+Exact source archive: https://proxy.golang.org/gitlab.com/gitlab-org/go/reopen/@v/v1.0.0.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0109
+
+================================================================================
+DEPENDENCY 0134
+Module: gitlab.com/gitlab-org/labkit
+Version: v1.65.4
+Replacement: no
+Effective module: gitlab.com/gitlab-org/labkit
+Effective version: v1.65.4
+Canonical source URL: https://pkg.go.dev/gitlab.com/gitlab-org/labkit@v1.65.4
+Exact source archive: https://proxy.golang.org/gitlab.com/gitlab-org/labkit/@v/v1.65.4.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0110
+
+================================================================================
+DEPENDENCY 0135
+Module: gitlab.com/gitlab-org/labkit/v2
+Version: v2.68.1
+Replacement: no
+Effective module: gitlab.com/gitlab-org/labkit/v2
+Effective version: v2.68.1
+Canonical source URL: https://pkg.go.dev/gitlab.com/gitlab-org/labkit/v2@v2.68.1
+Exact source archive: https://proxy.golang.org/gitlab.com/gitlab-org/labkit/v2/@v/v2.68.1.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0110
+
+================================================================================
+DEPENDENCY 0136
+Module: go.opentelemetry.io/auto/sdk
+Version: v1.2.1
+Replacement: no
+Effective module: go.opentelemetry.io/auto/sdk
+Effective version: v1.2.1
+Canonical source URL: https://pkg.go.dev/go.opentelemetry.io/auto/sdk@v1.2.1
+Exact source archive: https://proxy.golang.org/go.opentelemetry.io/auto/sdk/@v/v1.2.1.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0020
+
+================================================================================
+DEPENDENCY 0137
+Module: go.opentelemetry.io/contrib/detectors/gcp
+Version: v1.46.0
+Replacement: no
+Effective module: go.opentelemetry.io/contrib/detectors/gcp
+Effective version: v1.46.0
+Canonical source URL: https://pkg.go.dev/go.opentelemetry.io/contrib/detectors/gcp@v1.46.0
+Exact source archive: https://proxy.golang.org/go.opentelemetry.io/contrib/detectors/gcp/@v/v1.46.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0112
+
+================================================================================
+DEPENDENCY 0138
+Module: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc
+Version: v0.72.0
+Replacement: no
+Effective module: go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc
+Effective version: v0.72.0
+Canonical source URL: https://pkg.go.dev/go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc@v0.72.0
+Exact source archive: https://proxy.golang.org/go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/@v/v0.72.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0112
+
+================================================================================
+DEPENDENCY 0139
+Module: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
+Version: v0.72.0
+Replacement: no
+Effective module: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
+Effective version: v0.72.0
+Canonical source URL: https://pkg.go.dev/go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.72.0
+Exact source archive: https://proxy.golang.org/go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/@v/v0.72.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0112
+
+================================================================================
+DEPENDENCY 0140
+Module: go.opentelemetry.io/contrib/propagators/jaeger
+Version: v1.47.0
+Replacement: no
+Effective module: go.opentelemetry.io/contrib/propagators/jaeger
+Effective version: v1.47.0
+Canonical source URL: https://pkg.go.dev/go.opentelemetry.io/contrib/propagators/jaeger@v1.47.0
+Exact source archive: https://proxy.golang.org/go.opentelemetry.io/contrib/propagators/jaeger/@v/v1.47.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0112
+
+================================================================================
+DEPENDENCY 0141
+Module: go.opentelemetry.io/contrib/propagators/ot
+Version: v1.47.0
+Replacement: no
+Effective module: go.opentelemetry.io/contrib/propagators/ot
+Effective version: v1.47.0
+Canonical source URL: https://pkg.go.dev/go.opentelemetry.io/contrib/propagators/ot@v1.47.0
+Exact source archive: https://proxy.golang.org/go.opentelemetry.io/contrib/propagators/ot/@v/v1.47.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0112
+
+================================================================================
+DEPENDENCY 0142
+Module: go.opentelemetry.io/otel
+Version: v1.47.0
+Replacement: no
+Effective module: go.opentelemetry.io/otel
+Effective version: v1.47.0
+Canonical source URL: https://pkg.go.dev/go.opentelemetry.io/otel@v1.47.0
+Exact source archive: https://proxy.golang.org/go.opentelemetry.io/otel/@v/v1.47.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0112
+
+================================================================================
+DEPENDENCY 0143
+Module: go.opentelemetry.io/otel/exporters/otlp/otlptrace
+Version: v1.46.0
+Replacement: no
+Effective module: go.opentelemetry.io/otel/exporters/otlp/otlptrace
+Effective version: v1.46.0
+Canonical source URL: https://pkg.go.dev/go.opentelemetry.io/otel/exporters/otlp/otlptrace@v1.46.0
+Exact source archive: https://proxy.golang.org/go.opentelemetry.io/otel/exporters/otlp/otlptrace/@v/v1.46.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0112
+
+================================================================================
+DEPENDENCY 0144
+Module: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp
+Version: v1.46.0
+Replacement: no
+Effective module: go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp
+Effective version: v1.46.0
+Canonical source URL: https://pkg.go.dev/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp@v1.46.0
+Exact source archive: https://proxy.golang.org/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp/@v/v1.46.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0112
+
+================================================================================
+DEPENDENCY 0145
+Module: go.opentelemetry.io/otel/log
+Version: v1.47.0
+Replacement: no
+Effective module: go.opentelemetry.io/otel/log
+Effective version: v1.47.0
+Canonical source URL: https://pkg.go.dev/go.opentelemetry.io/otel/log@v1.47.0
+Exact source archive: https://proxy.golang.org/go.opentelemetry.io/otel/log/@v/v1.47.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0112
+
+================================================================================
+DEPENDENCY 0146
+Module: go.opentelemetry.io/otel/metric
+Version: v1.47.0
+Replacement: no
+Effective module: go.opentelemetry.io/otel/metric
+Effective version: v1.47.0
+Canonical source URL: https://pkg.go.dev/go.opentelemetry.io/otel/metric@v1.47.0
+Exact source archive: https://proxy.golang.org/go.opentelemetry.io/otel/metric/@v/v1.47.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0112
+
+================================================================================
+DEPENDENCY 0147
+Module: go.opentelemetry.io/otel/sdk
+Version: v1.47.0
+Replacement: no
+Effective module: go.opentelemetry.io/otel/sdk
+Effective version: v1.47.0
+Canonical source URL: https://pkg.go.dev/go.opentelemetry.io/otel/sdk@v1.47.0
+Exact source archive: https://proxy.golang.org/go.opentelemetry.io/otel/sdk/@v/v1.47.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0112
+
+================================================================================
+DEPENDENCY 0148
+Module: go.opentelemetry.io/otel/sdk/metric
+Version: v1.47.0
+Replacement: no
+Effective module: go.opentelemetry.io/otel/sdk/metric
+Effective version: v1.47.0
+Canonical source URL: https://pkg.go.dev/go.opentelemetry.io/otel/sdk/metric@v1.47.0
+Exact source archive: https://proxy.golang.org/go.opentelemetry.io/otel/sdk/metric/@v/v1.47.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0112
+
+================================================================================
+DEPENDENCY 0149
+Module: go.opentelemetry.io/otel/trace
+Version: v1.47.0
+Replacement: no
+Effective module: go.opentelemetry.io/otel/trace
+Effective version: v1.47.0
+Canonical source URL: https://pkg.go.dev/go.opentelemetry.io/otel/trace@v1.47.0
+Exact source archive: https://proxy.golang.org/go.opentelemetry.io/otel/trace/@v/v1.47.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0112
+
+================================================================================
+DEPENDENCY 0150
+Module: go.opentelemetry.io/proto/otlp
+Version: v1.11.0
+Replacement: no
+Effective module: go.opentelemetry.io/proto/otlp
+Effective version: v1.11.0
+Canonical source URL: https://pkg.go.dev/go.opentelemetry.io/proto/otlp@v1.11.0
+Exact source archive: https://proxy.golang.org/go.opentelemetry.io/proto/otlp/@v/v1.11.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0020
+
+================================================================================
+DEPENDENCY 0151
+Module: go.uber.org/automaxprocs
+Version: v1.6.0
+Replacement: no
+Effective module: go.uber.org/automaxprocs
+Effective version: v1.6.0
+Canonical source URL: https://pkg.go.dev/go.uber.org/automaxprocs@v1.6.0
+Exact source archive: https://proxy.golang.org/go.uber.org/automaxprocs/@v/v1.6.0.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0114
+
+================================================================================
+DEPENDENCY 0152
+Module: go.uber.org/goleak
+Version: v1.3.0
+Replacement: no
+Effective module: go.uber.org/goleak
+Effective version: v1.3.0
+Canonical source URL: https://pkg.go.dev/go.uber.org/goleak@v1.3.0
+Exact source archive: https://proxy.golang.org/go.uber.org/goleak/@v/v1.3.0.zip
+License: MIT
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0115
+
+================================================================================
+DEPENDENCY 0153
+Module: go.uber.org/multierr
+Version: v1.11.0
+Replacement: no
+Effective module: go.uber.org/multierr
+Effective version: v1.11.0
+Canonical source URL: https://pkg.go.dev/go.uber.org/multierr@v1.11.0
+Exact source archive: https://proxy.golang.org/go.uber.org/multierr/@v/v1.11.0.zip
+License: MIT
+Applicable upstream files: LICENSE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0116
+
+================================================================================
+DEPENDENCY 0154
+Module: go.yaml.in/yaml/v3
+Version: v3.0.5
+Replacement: no
+Effective module: go.yaml.in/yaml/v3
+Effective version: v3.0.5
+Canonical source URL: https://pkg.go.dev/go.yaml.in/yaml/v3@v3.0.5
+Exact source archive: https://proxy.golang.org/go.yaml.in/yaml/v3/@v/v3.0.5.zip
+License: MIT AND Apache-2.0 (per-file; see LICENSE)
+Applicable upstream files: LICENSE, NOTICE
+Licensing scope: The upstream LICENSE assigns MIT and Apache-2.0 by file; both complete texts and NOTICE are retained.
+Notice ID: GO-LICENSE-0117
+
+================================================================================
+DEPENDENCY 0155
+Module: gocloud.dev
+Version: v0.47.0
+Replacement: no
+Effective module: gocloud.dev
+Effective version: v0.47.0
+Canonical source URL: https://pkg.go.dev/gocloud.dev@v0.47.0
+Exact source archive: https://proxy.golang.org/gocloud.dev/@v/v0.47.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0156
+Module: golang.org/x/crypto
+Version: v0.58.0
+Replacement: no
+Effective module: golang.org/x/crypto
+Effective version: v0.58.0
+Canonical source URL: https://pkg.go.dev/golang.org/x/crypto@v0.58.0
+Exact source archive: https://proxy.golang.org/golang.org/x/crypto/@v/v0.58.0.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0118
+
+================================================================================
+DEPENDENCY 0157
+Module: golang.org/x/exp
+Version: v0.0.0-20260813180055-c1d0aacb2297
+Replacement: no
+Effective module: golang.org/x/exp
+Effective version: v0.0.0-20260813180055-c1d0aacb2297
+Canonical source URL: https://pkg.go.dev/golang.org/x/exp@v0.0.0-20260813180055-c1d0aacb2297
+Exact source archive: https://proxy.golang.org/golang.org/x/exp/@v/v0.0.0-20260813180055-c1d0aacb2297.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0118
+
+================================================================================
+DEPENDENCY 0158
+Module: golang.org/x/net
+Version: v0.61.0
+Replacement: no
+Effective module: golang.org/x/net
+Effective version: v0.61.0
+Canonical source URL: https://pkg.go.dev/golang.org/x/net@v0.61.0
+Exact source archive: https://proxy.golang.org/golang.org/x/net/@v/v0.61.0.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0118
+
+================================================================================
+DEPENDENCY 0159
+Module: golang.org/x/oauth2
+Version: v0.37.0
+Replacement: no
+Effective module: golang.org/x/oauth2
+Effective version: v0.37.0
+Canonical source URL: https://pkg.go.dev/golang.org/x/oauth2@v0.37.0
+Exact source archive: https://proxy.golang.org/golang.org/x/oauth2/@v/v0.37.0.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0118
+
+================================================================================
+DEPENDENCY 0160
+Module: golang.org/x/sync
+Version: v0.24.0
+Replacement: no
+Effective module: golang.org/x/sync
+Effective version: v0.24.0
+Canonical source URL: https://pkg.go.dev/golang.org/x/sync@v0.24.0
+Exact source archive: https://proxy.golang.org/golang.org/x/sync/@v/v0.24.0.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0118
+
+================================================================================
+DEPENDENCY 0161
+Module: golang.org/x/sys
+Version: v0.49.0
+Replacement: no
+Effective module: golang.org/x/sys
+Effective version: v0.49.0
+Canonical source URL: https://pkg.go.dev/golang.org/x/sys@v0.49.0
+Exact source archive: https://proxy.golang.org/golang.org/x/sys/@v/v0.49.0.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0118
+
+================================================================================
+DEPENDENCY 0162
+Module: golang.org/x/text
+Version: v0.43.0
+Replacement: no
+Effective module: golang.org/x/text
+Effective version: v0.43.0
+Canonical source URL: https://pkg.go.dev/golang.org/x/text@v0.43.0
+Exact source archive: https://proxy.golang.org/golang.org/x/text/@v/v0.43.0.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0118
+
+================================================================================
+DEPENDENCY 0163
+Module: golang.org/x/time
+Version: v0.16.0
+Replacement: no
+Effective module: golang.org/x/time
+Effective version: v0.16.0
+Canonical source URL: https://pkg.go.dev/golang.org/x/time@v0.16.0
+Exact source archive: https://proxy.golang.org/golang.org/x/time/@v/v0.16.0.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0118
+
+================================================================================
+DEPENDENCY 0164
+Module: golang.org/x/xerrors
+Version: v0.0.0-20240903120638-7835f813f4da
+Replacement: no
+Effective module: golang.org/x/xerrors
+Effective version: v0.0.0-20240903120638-7835f813f4da
+Canonical source URL: https://pkg.go.dev/golang.org/x/xerrors@v0.0.0-20240903120638-7835f813f4da
+Exact source archive: https://proxy.golang.org/golang.org/x/xerrors/@v/v0.0.0-20240903120638-7835f813f4da.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0119
+
+================================================================================
+DEPENDENCY 0165
+Module: gonum.org/v1/gonum
+Version: v0.17.0
+Replacement: no
+Effective module: gonum.org/v1/gonum
+Effective version: v0.17.0
+Canonical source URL: https://pkg.go.dev/gonum.org/v1/gonum@v0.17.0
+Exact source archive: https://proxy.golang.org/gonum.org/v1/gonum/@v/v0.17.0.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0120
+
+================================================================================
+DEPENDENCY 0166
+Module: google.golang.org/api
+Version: v0.298.0
+Replacement: no
+Effective module: google.golang.org/api
+Effective version: v0.298.0
+Canonical source URL: https://pkg.go.dev/google.golang.org/api@v0.298.0
+Exact source archive: https://proxy.golang.org/google.golang.org/api/@v/v0.298.0.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0121
+
+================================================================================
+DEPENDENCY 0167
+Module: google.golang.org/genproto
+Version: v0.0.0-20260904194346-d0f1323225a4
+Replacement: no
+Effective module: google.golang.org/genproto
+Effective version: v0.0.0-20260904194346-d0f1323225a4
+Canonical source URL: https://pkg.go.dev/google.golang.org/genproto@v0.0.0-20260904194346-d0f1323225a4
+Exact source archive: https://proxy.golang.org/google.golang.org/genproto/@v/v0.0.0-20260904194346-d0f1323225a4.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0168
+Module: google.golang.org/genproto/googleapis/api
+Version: v0.0.0-20260904194346-d0f1323225a4
+Replacement: no
+Effective module: google.golang.org/genproto/googleapis/api
+Effective version: v0.0.0-20260904194346-d0f1323225a4
+Canonical source URL: https://pkg.go.dev/google.golang.org/genproto/googleapis/api@v0.0.0-20260904194346-d0f1323225a4
+Exact source archive: https://proxy.golang.org/google.golang.org/genproto/googleapis/api/@v/v0.0.0-20260904194346-d0f1323225a4.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0169
+Module: google.golang.org/genproto/googleapis/rpc
+Version: v0.0.0-20260928230214-8a89bd6388cc
+Replacement: no
+Effective module: google.golang.org/genproto/googleapis/rpc
+Effective version: v0.0.0-20260928230214-8a89bd6388cc
+Canonical source URL: https://pkg.go.dev/google.golang.org/genproto/googleapis/rpc@v0.0.0-20260928230214-8a89bd6388cc
+Exact source archive: https://proxy.golang.org/google.golang.org/genproto/googleapis/rpc/@v/v0.0.0-20260928230214-8a89bd6388cc.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0001
+
+================================================================================
+DEPENDENCY 0170
+Module: google.golang.org/grpc
+Version: v1.85.0
+Replacement: no
+Effective module: google.golang.org/grpc
+Effective version: v1.85.0
+Canonical source URL: https://pkg.go.dev/google.golang.org/grpc@v1.85.0
+Exact source archive: https://proxy.golang.org/google.golang.org/grpc/@v/v1.85.0.zip
+License: Apache-2.0
+Applicable upstream files: LICENSE, NOTICE.txt
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0122
+
+================================================================================
+DEPENDENCY 0171
+Module: google.golang.org/protobuf
+Version: v1.36.12
+Replacement: no
+Effective module: google.golang.org/protobuf
+Effective version: v1.36.12
+Canonical source URL: https://pkg.go.dev/google.golang.org/protobuf@v1.36.12
+Exact source archive: https://proxy.golang.org/google.golang.org/protobuf/@v/v1.36.12.zip
+License: BSD-3-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0123
+
+================================================================================
+DEPENDENCY 0172
+Module: gopkg.in/neurosnap/sentences.v1
+Version: v1.0.7
+Replacement: no
+Effective module: gopkg.in/neurosnap/sentences.v1
+Effective version: v1.0.7
+Canonical source URL: https://pkg.go.dev/gopkg.in/neurosnap/sentences.v1@v1.0.7
+Exact source archive: https://proxy.golang.org/gopkg.in/neurosnap/sentences.v1/@v/v1.0.7.zip
+License: MIT
+Applicable upstream files: LICENSE.md
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0124
+
+================================================================================
+DEPENDENCY 0173
+Module: gopkg.in/warnings.v0
+Version: v0.1.2
+Replacement: no
+Effective module: gopkg.in/warnings.v0
+Effective version: v0.1.2
+Canonical source URL: https://pkg.go.dev/gopkg.in/warnings.v0@v0.1.2
+Exact source archive: https://proxy.golang.org/gopkg.in/warnings.v0/@v/v0.1.2.zip
+License: BSD-2-Clause
+Applicable upstream files: LICENSE
+Licensing scope: Upstream license/notice files are authoritative for scope and copyright.
+Notice ID: GO-LICENSE-0125
