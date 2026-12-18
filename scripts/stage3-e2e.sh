@@ -459,7 +459,7 @@ for LOCALE in ru en; do
   FORTERIA_BASE_URL="$BASE" FORTERIA_LOCALE="$LOCALE" FORTERIA_STAGE3_FIXTURE="$ROOT_NATIVE/.cache/stage3-browser/fixture.json" \
     STAGE3_OWNER_PASSWORD="$TEST_PASSWORD" STAGE3_MAINTAINER_PASSWORD="$TEST_PASSWORD" \
     npm --prefix "$ROOT_NATIVE/web" run test:browser -- --config=playwright.stage3.config.ts 2>&1 | tee "$EVIDENCE/playwright-$LOCALE.log"
-  grep -Eq '(^|[[:space:]])4 passed([[:space:]]|$)' "$EVIDENCE/playwright-$LOCALE.log" || fail "Stage 3 $LOCALE browser suite did not report 4 passed"
+  grep -Eq '(^|[[:space:]])8 passed([[:space:]]|$)' "$EVIDENCE/playwright-$LOCALE.log" || fail "Stage 3 $LOCALE browser suite did not report 8 passed"
 done
 pass "production Chromium repository/settings tests and screenshots in RU and EN"
 
