@@ -287,7 +287,9 @@ for (const width of [1440, 375]) {
     const { errors, failed } = watch(page);
     await page.setViewportSize({ width, height: 1000 });
     await login(page, fixture.maintainer, maintainerPassword);
-    await page.goto(`/stage3/ui-settings-${locale}-${width}/-/settings/general`);
+    await page.goto(
+      `/stage3/ui-settings-${locale}-${width}/-/settings/general`,
+    );
     await expect(
       page.getByLabel(tr("settings.projectName"), { exact: true }),
     ).toBeVisible();
@@ -303,7 +305,9 @@ for (const width of [1440, 375]) {
     await logout(page);
 
     await login(page, fixture.owner, password);
-    await page.goto(`/stage3/ui-settings-${locale}-${width}/-/settings/general`);
+    await page.goto(
+      `/stage3/ui-settings-${locale}-${width}/-/settings/general`,
+    );
     await page
       .getByLabel(tr("settings.description"), { exact: true })
       .fill("Updated through production browser");
