@@ -34,7 +34,11 @@ export function tr(key: string, values: Record<string, string | number> = {}) {
 
 export async function installLocale(page: Page, value = locale) {
   await page.addInitScript(
-    ({ key, locale: stored }) => window.localStorage.setItem(key, stored),
+    ({ key, locale: stored }) => {
+      if (!window.localStorage.getItem(key)) {
+        window.localStorage.setItem(key, stored);
+      }
+    },
     { key: "forteria.locale", locale: value },
   );
 }

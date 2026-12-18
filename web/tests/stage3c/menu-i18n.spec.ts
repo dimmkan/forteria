@@ -313,6 +313,10 @@ test("complete localized user flow with real groups, project, repository and set
     page.getByText(tr("projects.created"), { exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: tr("projects.backToGroup") }).click();
+  await page
+    .getByRole("navigation", { name: tr("navigation.breadcrumbs") })
+    .getByRole("link", { name: `Root ${suffix}`, exact: true })
+    .click();
   const subgroupRow = page
     .locator(".group-tree-row")
     .filter({ hasText: `Nested ${suffix}` });
@@ -399,6 +403,7 @@ test("responsive Menu, popovers and centered home actions", async ({
   ]) {
     await page.setViewportSize({ width, height });
     await page.goto("/");
+    await expect(page.locator(".home-actions")).toBeVisible();
     const delta = await page.evaluate(() => {
       const hero = document
         .querySelector(".home-page")!

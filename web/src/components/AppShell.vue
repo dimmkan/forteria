@@ -16,7 +16,6 @@
             :aria-expanded="globalMenuOpen"
             aria-controls="global-menu-navigation"
             @click="toggleGlobalMenu"
-            @keydown.down.prevent="openGlobalMenu(true)"
           >
             <AppIcon name="menu" />
           </button>
@@ -301,14 +300,21 @@ function handleGlobalMenuKeydown(event: KeyboardEvent) {
     closeGlobalMenu();
     return;
   }
-  if (!globalMenuOpen.value || !["ArrowDown", "ArrowUp"].includes(event.key))
+  if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
+  event.preventDefault();
+  if (!globalMenuOpen.value) {
+    openGlobalMenu(true);
     return;
+  }
   const links = Array.from(
     globalMenu.value?.querySelectorAll<HTMLElement>("nav a") ?? [],
   );
   if (!links.length) return;
-  event.preventDefault();
   const current = links.indexOf(document.activeElement as HTMLElement);
+  if (current < 0) {
+    links[event.key === "ArrowDown" ? 0 : links.length - 1]?.focus();
+    return;
+  }
   const offset = event.key === "ArrowDown" ? 1 : -1;
   links[(current + offset + links.length) % links.length]?.focus();
 }

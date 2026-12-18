@@ -173,7 +173,7 @@ for LOCALE in ru en; do
     FORTERIA_TARGET_ROLE=general FORTERIA_TARGET_RUN_ID="$RUN_ID" \
     FORTERIA_TARGET_CONTAINER="$NAME" FORTERIA_TARGET_CONTAINER_ID="$(docker inspect "$NAME" --format '{{.Id}}')" \
     npm --prefix "$ROOT_NATIVE/web" run test:browser 2>&1 | tee "$EVIDENCE/standard-$LOCALE.log"
-  grep -Eq '(^|[[:space:]])2 passed([[:space:]]|$)' "$EVIDENCE/standard-$LOCALE.log" || fail "standard $LOCALE suite did not report 2 passed"
+  grep -Eq '(^|[[:space:]])4 passed([[:space:]]|$)' "$EVIDENCE/standard-$LOCALE.log" || fail "standard $LOCALE suite did not report 4 passed"
   grep -Eq '(^|[[:space:]])2 skipped([[:space:]]|$)' "$EVIDENCE/standard-$LOCALE.log" || fail "standard $LOCALE development skips changed"
   FORTERIA_BASE_URL="$BASE" FORTERIA_LOCALE="$LOCALE" \
     FORTERIA_TARGET_ROLE=general FORTERIA_TARGET_RUN_ID="$RUN_ID" \
@@ -182,7 +182,7 @@ for LOCALE in ru en; do
     FORTERIA_STAGE3C_EVIDENCE="$EVIDENCE_NATIVE" STAGE3C_PASSWORD="$TEST_PASSWORD" \
     npm --prefix "$ROOT_NATIVE/web" run test:browser:stage3c 2>&1 | tee "$EVIDENCE/stage3c-$LOCALE.log"
   grep -Eq '(^|[[:space:]])4 passed([[:space:]]|$)' "$EVIDENCE/stage3c-$LOCALE.log" || fail "Stage 3C $LOCALE suite did not report 4 passed"
-  printf 'LOCALE=%s STANDARD=PASS:2 STAGE3C=PASS:4 IMAGE_ID=%s OCI_REVISION=%s\n' \
+  printf 'LOCALE=%s STANDARD=PASS:4 STAGE3C=PASS:4 IMAGE_ID=%s OCI_REVISION=%s\n' \
     "$LOCALE" "$RUN_IMAGE_ID" "$RUN_REVISION" | tee -a "$EVIDENCE/browser-results.txt"
 done
 printf 'STAGE3C_RESULT=PASS\nRUN_ID=%s\nIMAGE=%s\nIMAGE_ID=%s\nOCI_REVISION=%s\nCONTAINER=%s\nEVIDENCE=%s\n' \
