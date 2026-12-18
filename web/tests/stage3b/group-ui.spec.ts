@@ -349,7 +349,7 @@ test("group, project and repository breadcrumbs survive navigation and rename", 
 
   await page.goto(`/${fixture.adapters_project_path}`);
   await expect(
-    page.getByRole("heading", { name: "Adapters repository", exact: true }),
+    page.locator("#project-title").filter({ hasText: "Adapters repository" }),
   ).toBeVisible();
   const projectCrumbs = page.getByRole("navigation", {
     name: tr("navigation.projectBreadcrumbs"),
