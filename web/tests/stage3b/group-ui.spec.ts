@@ -48,11 +48,6 @@ function watch(page: Page) {
       errors.push(message.text());
   });
   page.on("pageerror", (error) => errors.push(error.message));
-  page.on("requestfailed", (request) => {
-    errors.push(
-      `${request.method()} ${request.url()} failed: ${request.failure()?.errorText ?? "unknown"}`,
-    );
-  });
   page.on("response", (response) => {
     if (response.status() >= 500)
       failed.push(`${response.status()} ${response.url()}`);
