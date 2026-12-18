@@ -7,9 +7,58 @@ if pwd -W >/dev/null 2>&1; then ROOT_NATIVE="$(cd "$ROOT" && pwd -W)"; fi
 export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH"
 export DOCKER_CONTEXT=desktop-linux
 IMAGE="${FORTERIA_IMAGE:-forteria:0.4.2}"
+EXPECTED_REVISION="${FORTERIA_EXPECTED_REVISION:-$(git -C "$ROOT_NATIVE" rev-parse HEAD)}"
+if [[ -z "${FORTERIA_STAGE3B_LOCALE:-}" ]]; then
+  PARENT_RUN_ID="${FORTERIA_E2E_RUN_ID:-$(date +%s)-$$}"
+  PARENT_EVIDENCE="$ROOT/.cache/stage3b-e2e-$PARENT_RUN_ID"
+  mkdir -p "$PARENT_EVIDENCE"
+  chmod 700 "$PARENT_EVIDENCE"
+  PARENT_IMAGE_ID="$(docker image inspect "$IMAGE" --format '{{.Id}}')"
+  PARENT_REVISION="$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
+  [[ "$PARENT_REVISION" == "$EXPECTED_REVISION" ]] || {
+    printf 'FAIL: image revision %s != %s\n' "$PARENT_REVISION" "$EXPECTED_REVISION" >&2
+    exit 1
+  }
+  LOCALE_ORDER="${FORTERIA_STAGE3B_LOCALES:-ru en}"
+  read -r -a LOCALES <<< "${LOCALE_ORDER//,/ }"
+  [[ "${#LOCALES[@]}" -gt 0 ]] || LOCALES=(ru en)
+  : > "$PARENT_EVIDENCE/locale-results.txt"
+  index=0
+  for LOCALE in "${LOCALES[@]}"; do
+    [[ "$LOCALE" == ru || "$LOCALE" == en ]] || {
+      printf 'FAIL: unsupported Stage 3B locale %s\n' "$LOCALE" >&2
+      exit 1
+    }
+    index=$((index + 1))
+    CHILD_RUN_ID="$PARENT_RUN_ID-$LOCALE-$index"
+    CHILD_EVIDENCE="$ROOT/.cache/stage3b-e2e-$CHILD_RUN_ID"
+    printf 'STAGE3B_LOCALE_START locale=%s run_id=%s image_id=%s\n' \
+      "$LOCALE" "$CHILD_RUN_ID" "$PARENT_IMAGE_ID" | tee -a "$PARENT_EVIDENCE/locale-results.txt"
+    if ! FORTERIA_STAGE3B_LOCALE="$LOCALE" FORTERIA_E2E_RUN_ID="$CHILD_RUN_ID" \
+      FORTERIA_EXPECTED_REVISION="$EXPECTED_REVISION" FORTERIA_STAGE3B_EVIDENCE="$CHILD_EVIDENCE" \
+      FORTERIA_IMAGE="$IMAGE" bash "$ROOT_NATIVE/scripts/stage3b-e2e.sh" 2>&1 | \
+      tee "$PARENT_EVIDENCE/child-$LOCALE-$index.log"; then
+      printf 'STAGE3B_RESULT=FAIL\nLOCALE=%s\nRUN_ID=%s\nEVIDENCE=%s\n' \
+        "$LOCALE" "$CHILD_RUN_ID" "$CHILD_EVIDENCE" | tee -a "$PARENT_EVIDENCE/locale-results.txt"
+      exit 1
+    fi
+    CHILD_IMAGE_ID="$(docker image inspect "$IMAGE" --format '{{.Id}}')"
+    [[ "$CHILD_IMAGE_ID" == "$PARENT_IMAGE_ID" ]] || {
+      printf 'FAIL: candidate image changed during Stage 3B\n' >&2
+      exit 1
+    }
+    printf 'STAGE3B_LOCALE_PASS locale=%s run_id=%s passed=5 image_id=%s\n' \
+      "$LOCALE" "$CHILD_RUN_ID" "$CHILD_IMAGE_ID" | tee -a "$PARENT_EVIDENCE/locale-results.txt"
+  done
+  printf 'STAGE3B_RESULT=PASS\nRUN_ID=%s\nLOCALES=%s\nIMAGE=%s\nIMAGE_ID=%s\nOCI_REVISION=%s\nEVIDENCE=%s\n' \
+    "$PARENT_RUN_ID" "${LOCALES[*]}" "$IMAGE" "$PARENT_IMAGE_ID" "$PARENT_REVISION" "$PARENT_EVIDENCE" | \
+    tee "$PARENT_EVIDENCE/result.txt"
+  exit 0
+fi
+LOCALE="$FORTERIA_STAGE3B_LOCALE"
 PORT="${FORTERIA_PORT:-18094}"
 DISABLED_PORT="${FORTERIA_DISABLED_PORT:-18095}"
-RUN_ID="${FORTERIA_E2E_RUN_ID:-$(date +%s)-$$}"
+RUN_ID="${FORTERIA_E2E_RUN_ID:?set FORTERIA_E2E_RUN_ID for the isolated locale run}"
 NAME="${FORTERIA_CONTAINER:-forteria-stage3b-$RUN_ID}"
 DISABLED_NAME="forteria-stage3b-disabled-$RUN_ID"
 CONFIG_VOLUME="forteria-stage3b-config-$RUN_ID"
@@ -18,7 +67,6 @@ DISABLED_CONFIG_VOLUME="forteria-stage3b-disabled-config-$RUN_ID"
 DISABLED_DATA_VOLUME="forteria-stage3b-disabled-data-$RUN_ID"
 BASE="http://127.0.0.1:$PORT"
 DISABLED_BASE="http://127.0.0.1:$DISABLED_PORT"
-EXPECTED_REVISION="${FORTERIA_EXPECTED_REVISION:-$(git -C "$ROOT_NATIVE" rev-parse HEAD)}"
 EVIDENCE="${FORTERIA_STAGE3B_EVIDENCE:-$ROOT/.cache/stage3b-e2e-$RUN_ID}"
 mkdir -p "$EVIDENCE"
 chmod 700 "$EVIDENCE"
@@ -69,6 +117,7 @@ pass() { printf 'PASS: %s\n' "$1"; }
 json_number() { python -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
 json_string() { python -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
 ctl() { docker exec "$NAME" forteriactl "$@"; }
+psql() { docker exec "$NAME" psql -h /var/lib/forteria/run/postgresql -U postgres -d forteria -v ON_ERROR_STOP=1 "$@"; }
 
 command -v docker >/dev/null 2>&1 || fail "docker CLI not found"
 docker version > "$EVIDENCE/docker-version.txt" 2>&1
@@ -78,16 +127,29 @@ docker version > "$EVIDENCE/docker-version.txt" 2>&1
     "$(docker info --format '{{.ServerVersion}}')"
 } > "$EVIDENCE/docker-environment.txt"
 ACTUAL_REVISION="$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
+IMAGE_ID="$(docker image inspect "$IMAGE" --format '{{.Id}}')"
 [[ "$ACTUAL_REVISION" == "$EXPECTED_REVISION" ]] || fail "image revision $ACTUAL_REVISION != $EXPECTED_REVISION"
+printf 'IMAGE=%s\nIMAGE_ID=%s\nOCI_REVISION=%s\nRUN_ID=%s\nLOCALE=%s\n' \
+  "$IMAGE" "$IMAGE_ID" "$ACTUAL_REVISION" "$RUN_ID" "$LOCALE" > "$EVIDENCE/candidate.txt"
 
 step fresh-production-containers
+for container in "$NAME" "$DISABLED_NAME"; do
+  if docker container inspect "$container" > /dev/null 2>&1; then fail "owned container name already exists: $container"; fi
+done
+for volume in "$CONFIG_VOLUME" "$DATA_VOLUME" "$DISABLED_CONFIG_VOLUME" "$DISABLED_DATA_VOLUME"; do
+  if docker volume inspect "$volume" > /dev/null 2>&1; then fail "owned volume already exists: $volume"; fi
+  docker volume create --label "dev.forteria.test.run-id=$RUN_ID" \
+    --label "dev.forteria.test.locale=$LOCALE" "$volume" > /dev/null
+done
 docker run -d --name "$NAME" --label "dev.forteria.test.run-id=$RUN_ID" \
+  --label "dev.forteria.test.locale=$LOCALE" --label 'dev.forteria.test.target-role=general' \
   --publish "127.0.0.1:$PORT:8080" \
   --volume "$CONFIG_VOLUME:/etc/forteria" --volume "$DATA_VOLUME:/var/lib/forteria" \
   --env FORTERIA_ENV=development --env FORTERIA_SECURE_COOKIES=false \
   --env FORTERIA_SIGNUP_ENABLED=true --env FORTERIA_EXTERNAL_URL="$BASE" \
   --stop-timeout 45 "$IMAGE" > "$EVIDENCE/container-id"
 docker run -d --name "$DISABLED_NAME" --label "dev.forteria.test.run-id=$RUN_ID" \
+  --label "dev.forteria.test.locale=$LOCALE" --label 'dev.forteria.test.target-role=general' \
   --publish "127.0.0.1:$DISABLED_PORT:8080" \
   --volume "$DISABLED_CONFIG_VOLUME:/etc/forteria" --volume "$DISABLED_DATA_VOLUME:/var/lib/forteria" \
   --env FORTERIA_ENV=development --env FORTERIA_SECURE_COOKIES=false \
@@ -437,34 +499,72 @@ json.dump({
 }, open(sys.argv[1], "w"))
 PY
 chmod 600 "$TMP/stage3b-fixture.json"
+db_isolation() {
+  local phase="$1"
+  psql -At -c "SELECT COALESCE(json_agg(fixture), '[]'::json) FROM (
+    SELECT 'group' AS kind, n.id, n.full_path AS path FROM namespaces n
+      WHERE n.full_path ~ '(^|/)(created-(root|subgroup|agents)|partial-nested-repository)-(ru|en)(-|$)'
+    UNION ALL
+    SELECT 'project' AS kind, p.id, n.full_path || '/' || p.path AS path
+      FROM projects p JOIN namespaces n ON n.id = p.namespace_id
+      JOIN repositories r ON r.project_id = p.id AND r.state <> 'deleted'
+      WHERE (n.full_path || '/' || p.path) ~ '(^|/)(created-(root|subgroup|agents)|partial-nested-repository)-(ru|en)(-|$)'
+  ) AS fixture;" > "$TMP/db-isolation-$phase.json"
+  python - "$TMP/db-isolation-$phase.json" "$EVIDENCE_NATIVE/db-isolation-$phase-$LOCALE.json" \
+    "$phase" "$LOCALE" "$RUN_ID" <<'PY'
+import json
+from pathlib import Path
+import re
+import sys
+
+rows = json.loads(Path(sys.argv[1]).read_text())
+phase, locale, run_id = sys.argv[3:6]
+pattern = re.compile(r"(?:^|/)(?:created-(?:root|subgroup|agents)|partial-nested-repository)-(ru|en)(?:-|$)", re.I)
+current = [row for row in rows if (match := pattern.search(row["path"])) and match.group(1).lower() == locale]
+other = [row for row in rows if row not in current]
+result = {
+    "source": "postgresql",
+    "phase": phase,
+    "locale": locale,
+    "run_id": run_id,
+    "current_locale": current,
+    "other_locale": other,
+    "active_fixtures": rows,
+    "pass": not rows,
+}
+Path(sys.argv[2]).write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+print(f"DB_ISOLATION phase={phase} locale={locale} current={len(current)} other={len(other)}")
+if rows:
+    raise SystemExit(json.dumps(result, ensure_ascii=False))
+PY
+}
+
+step browser-isolation-preflight
+db_isolation before
 set -o pipefail
-for LOCALE in ru en; do
-  FORTERIA_BASE_URL="$BASE" FORTERIA_LOCALE="$LOCALE" FORTERIA_TARGET_ROLE=general \
-    FORTERIA_TARGET_RUN_ID="$RUN_ID" FORTERIA_TARGET_CONTAINER="$NAME" \
-    FORTERIA_TARGET_CONTAINER_ID="$(docker inspect "$NAME" --format '{{.Id}}')" \
-    FORTERIA_STAGE3B_FIXTURE="$TMP/stage3b-fixture.json" \
-    FORTERIA_STAGE3B_EVIDENCE="$EVIDENCE_NATIVE" STAGE3B_PASSWORD="$TEST_PASSWORD" \
-    npm --prefix "$ROOT_NATIVE/web" run test:browser:stage3b 2>&1 | tee "$EVIDENCE/playwright-$LOCALE.log"
-  grep -Eq '(^|[[:space:]])5 passed([[:space:]]|$)' "$EVIDENCE/playwright-$LOCALE.log" || fail "Stage 3B $LOCALE browser suite did not report 5 passed"
-  if [[ "$LOCALE" == ru ]]; then
-    for item in \
-      'projects/epd%2Fagents-renamed%2Fcreated-agents' \
-      'projects/epd%2Fsecret-parent%2Fsecret-child%2Fpartial-nested-repository'; do
-      status="$(call owner GET "/api/v4/$item" '' "$TMP/browser-cleanup.json")"
-      if [[ "$status" == 200 ]]; then
-        CLEANUP_ID="$(json_number id < "$TMP/browser-cleanup.json")"
-        [[ "$(call owner DELETE "/api/v4/projects/$CLEANUP_ID" '' "$TMP/browser-cleanup-delete.json")" == 202 ]] || fail "browser project cleanup $item"
-      fi
-    done
-    status="$(call owner GET '/api/v4/groups/epd%2Fagents-renamed%2Fcreated-subgroup' '' "$TMP/browser-cleanup-group.json")"
-    if [[ "$status" == 200 ]]; then
-      CLEANUP_GROUP_ID="$(json_number id < "$TMP/browser-cleanup-group.json")"
-      call owner DELETE "/api/v4/groups/$CLEANUP_GROUP_ID" '' "$TMP/browser-cleanup-group-delete.json" > /dev/null
-    fi
-    [[ "$(call owner PUT "/api/v4/groups/$AGENTS_ID" '{"path":"agents"}' "$TMP/browser-restore-agents.json")" == 200 ]] || fail "restore agents path for EN"
-    [[ "$(call owner POST "/api/v4/groups/$ROOT_ID/members" '{"username":"reporter","access_level":20}' "$TMP/browser-restore-reporter.json")" == 201 ]] || fail "restore reporter membership for EN"
-  fi
+FORTERIA_BASE_URL="$BASE" FORTERIA_LOCALE="$LOCALE" FORTERIA_TARGET_ROLE=general \
+  FORTERIA_TARGET_RUN_ID="$RUN_ID" FORTERIA_TARGET_CONTAINER="$NAME" \
+  FORTERIA_TARGET_CONTAINER_ID="$(docker inspect "$NAME" --format '{{.Id}}')" \
+  FORTERIA_STAGE3B_FIXTURE="$TMP/stage3b-fixture.json" \
+  FORTERIA_STAGE3B_REGISTRY="$TMP/stage3b-registry.json" \
+  FORTERIA_STAGE3B_EVIDENCE="$EVIDENCE_NATIVE" STAGE3B_PASSWORD="$TEST_PASSWORD" \
+  npm --prefix "$ROOT_NATIVE/web" run test:browser:stage3b 2>&1 | tee "$EVIDENCE/playwright-$LOCALE.log"
+grep -Eq '(^|[[:space:]])5 passed([[:space:]]|$)' "$EVIDENCE/playwright-$LOCALE.log" || fail "Stage 3B $LOCALE browser suite did not report 5 passed"
+step browser-cleanup-read-back
+db_isolation after
+pass "production browser acceptance, ID-based cleanup and DB/API isolation in $LOCALE"
+
+step disposable-resource-cleanup
+docker rm -f "$NAME" "$DISABLED_NAME" > "$EVIDENCE/cleanup-containers.txt"
+docker volume rm "$CONFIG_VOLUME" "$DATA_VOLUME" "$DISABLED_CONFIG_VOLUME" "$DISABLED_DATA_VOLUME" > "$EVIDENCE/cleanup-volumes.txt"
+for container in "$NAME" "$DISABLED_NAME"; do
+  if docker container inspect "$container" > /dev/null 2>&1; then fail "owned container remains: $container"; fi
 done
-printf 'STAGE3B_RESULT=PASS\nLOCALES=ru,en\nRUN_ID=%s\nIMAGE=%s\nREVISION=%s\nCONTAINER=%s\nDISABLED_CONTAINER=%s\nEVIDENCE=%s\n' \
-  "$RUN_ID" "$IMAGE" "$ACTUAL_REVISION" "$NAME" "$DISABLED_NAME" "$EVIDENCE" | tee "$EVIDENCE/result.txt"
-pass "production browser acceptance and screenshots in RU and EN"
+for volume in "$CONFIG_VOLUME" "$DATA_VOLUME" "$DISABLED_CONFIG_VOLUME" "$DISABLED_DATA_VOLUME"; do
+  if docker volume inspect "$volume" > /dev/null 2>&1; then fail "owned volume remains: $volume"; fi
+done
+printf 'CLEANUP_STATUS=PASS\nCONTAINERS=%s,%s\nVOLUMES=%s,%s,%s,%s\n' \
+  "$NAME" "$DISABLED_NAME" "$CONFIG_VOLUME" "$DATA_VOLUME" "$DISABLED_CONFIG_VOLUME" "$DISABLED_DATA_VOLUME" > "$EVIDENCE/cleanup.txt"
+printf 'STAGE3B_RESULT=PASS\nLOCALE=%s\nPASSED=5\nRUN_ID=%s\nIMAGE=%s\nIMAGE_ID=%s\nOCI_REVISION=%s\nEVIDENCE=%s\nCLEANUP=PASS\n' \
+  "$LOCALE" "$RUN_ID" "$IMAGE" "$IMAGE_ID" "$ACTUAL_REVISION" "$EVIDENCE" | tee "$EVIDENCE/result.txt"
+pass "owned disposable containers and volumes removed for $LOCALE"

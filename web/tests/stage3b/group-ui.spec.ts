@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { installLocale, locale, tr } from "../locale";
+import { fixtureName, fixturePath, registerResource } from "./fixture-registry";
+
+const otherLocale = locale === "ru" ? "en" : "ru";
 
 const fixture = JSON.parse(
   readFileSync(process.env.FORTERIA_STAGE3B_FIXTURE!, "utf8"),
@@ -56,6 +59,23 @@ function watch(page: Page) {
 }
 
 async function screenshot(page: Page, name: string) {
+  const body = await page.locator("body").innerText();
+  for (const stem of [
+    "Created root repository",
+    "Created subgroup",
+    "Created agents repository",
+    "Partial nested repository",
+  ]) {
+    expect(body).not.toContain(`${stem} ${otherLocale}-`);
+  }
+  for (const stem of [
+    "created-root",
+    "created-subgroup",
+    "created-agents",
+    "partial-nested-repository",
+  ]) {
+    expect(body).not.toContain(`${stem}-${otherLocale}-`);
+  }
   await mkdir(evidence, { recursive: true });
   await page.screenshot({
     path: resolve(evidence, `${name}-${locale}.png`),
@@ -198,10 +218,10 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
     String(fixture.root_id),
   );
   await screenshot(page, "project-create-namespace-1440");
-  await page
-    .getByLabel(tr("projects.name"))
-    .fill(`Created root repository ${locale}`);
-  await page.getByLabel(tr("projects.path")).fill(`created-root-${locale}`);
+  const createdRootName = fixtureName("Created root repository");
+  const createdRootPath = fixturePath("created-root");
+  await page.getByLabel(tr("projects.name")).fill(createdRootName);
+  await page.getByLabel(tr("projects.path")).fill(createdRootPath);
   await page
     .getByRole("button", { name: tr("common.createProject"), exact: true })
     .click();
@@ -210,41 +230,51 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
       tr("common.repositoryState", { state: tr("repositoryStates.ready") }),
     ),
   ).toBeVisible();
+  await registerResource(
+    page,
+    "project",
+    `${fixture.root_path}/${createdRootPath}`,
+  );
   await page.getByRole("link", { name: tr("projects.backToGroup") }).click();
-  await expect(row(page, `Created root repository ${locale}`)).toBeVisible();
+  await expect(row(page, createdRootName)).toBeVisible();
 
   await page.goto(`/groups/${fixture.agents_path}`);
   await page.getByTestId("new-subgroup-button").click();
   await expect(page.getByLabel(tr("groups.parent"))).toHaveValue(
     String(fixture.agents_id),
   );
+  const createdSubgroupName = fixtureName("Created subgroup");
+  const createdSubgroupPath = fixturePath("created-subgroup");
   await page
     .getByLabel(tr("common.name"), { exact: true })
-    .fill(`Created subgroup ${locale}`);
-  await page
-    .getByLabel("Path", { exact: true })
-    .fill(`created-subgroup-${locale}`);
+    .fill(createdSubgroupName);
+  await page.getByLabel("Path", { exact: true }).fill(createdSubgroupPath);
   await page
     .getByRole("button", { name: tr("common.createGroup"), exact: true })
     .click();
   await expect(
     page.getByRole("heading", {
-      name: `Created subgroup ${locale}`,
+      name: createdSubgroupName,
       exact: true,
     }),
   ).toBeVisible();
+  await registerResource(
+    page,
+    "group",
+    `${fixture.agents_path}/${createdSubgroupPath}`,
+  );
   await page.goto(`/groups/${fixture.agents_path}`);
-  await expect(row(page, `Created subgroup ${locale}`)).toBeVisible();
+  await expect(row(page, createdSubgroupName)).toBeVisible();
   await screenshot(page, "nested-group-1440");
 
   await page.getByTestId("new-project-button").click();
   await expect(page.getByTestId("project-namespace-selector")).toHaveValue(
     String(fixture.agents_id),
   );
-  await page
-    .getByLabel(tr("projects.name"))
-    .fill(`Created agents repository ${locale}`);
-  await page.getByLabel(tr("projects.path")).fill(`created-agents-${locale}`);
+  const createdAgentsName = fixtureName("Created agents repository");
+  const createdAgentsPath = fixturePath("created-agents");
+  await page.getByLabel(tr("projects.name")).fill(createdAgentsName);
+  await page.getByLabel(tr("projects.path")).fill(createdAgentsPath);
   await page
     .getByRole("button", { name: tr("common.createProject"), exact: true })
     .click();
@@ -253,8 +283,13 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
       tr("common.repositoryState", { state: tr("repositoryStates.ready") }),
     ),
   ).toBeVisible();
+  await registerResource(
+    page,
+    "project",
+    `${fixture.agents_path}/${createdAgentsPath}`,
+  );
   await page.getByRole("link", { name: tr("projects.backToGroup") }).click();
-  await expect(row(page, `Created agents repository ${locale}`)).toBeVisible();
+  await expect(row(page, createdAgentsName)).toBeVisible();
 
   await page.goto(`/groups/${fixture.root_path}`);
   await page.route("**/api/v4/groups/*/children?**", async (route) => {
@@ -293,19 +328,21 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
   await expect(row(page, "Page 00")).toBeVisible();
   await expect(page.locator(".group-tree-row")).toHaveCount(20);
 
-  await page.goto(`/epd/created-root-${locale}/-/settings/general`);
+  await page.goto(
+    `/${fixture.root_path}/${createdRootPath}/-/settings/general`,
+  );
   await page
     .getByRole("button", { name: tr("settings.deleteProject"), exact: true })
     .click();
   await page
     .getByLabel(tr("settings.fullPath"), { exact: true })
-    .fill(`epd/created-root-${locale}`);
+    .fill(`${fixture.root_path}/${createdRootPath}`);
   await page
     .getByRole("button", { name: tr("settings.deleteForever"), exact: true })
     .click();
   await expect(page).toHaveURL(/\/projects$/);
   await page.goto(`/groups/${fixture.root_path}`);
-  await expect(row(page, `Created root repository ${locale}`)).toHaveCount(0);
+  await expect(row(page, createdRootName)).toHaveCount(0);
   await expectNoOverflow(page);
   expect(errors).toEqual([]);
   expect(failed).toEqual([]);
@@ -587,12 +624,10 @@ test("partial namespace chains stay safe and New project crumbs follow selection
     }),
   ).toHaveCount(0);
   await screenshot(page, "project-create-nested-partial-1440");
-  await page
-    .getByLabel(tr("projects.name"))
-    .fill(`Partial nested repository ${locale}`);
-  await page
-    .getByLabel(tr("projects.path"))
-    .fill(`partial-nested-repository-${locale}`);
+  const partialNestedName = fixtureName("Partial nested repository");
+  const partialNestedPath = fixturePath("partial-nested-repository");
+  await page.getByLabel(tr("projects.name")).fill(partialNestedName);
+  await page.getByLabel(tr("projects.path")).fill(partialNestedPath);
   await page
     .getByRole("button", { name: tr("common.createProject"), exact: true })
     .click();
@@ -601,6 +636,11 @@ test("partial namespace chains stay safe and New project crumbs follow selection
       tr("common.repositoryState", { state: tr("repositoryStates.ready") }),
     ),
   ).toBeVisible();
+  await registerResource(
+    page,
+    "project",
+    `${fixture.secret_child_path}/${partialNestedPath}`,
+  );
   expect(unauthorizedRequests).toEqual([]);
 
   await logout(page);

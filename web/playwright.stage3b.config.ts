@@ -14,7 +14,11 @@ export default defineConfig({
   workers: 1,
   timeout: 120_000,
   reporter: "list",
-  globalSetup: "./tests/browser/target-preflight.ts",
+  globalSetup: [
+    "./tests/browser/target-preflight.ts",
+    "./tests/stage3b/fixture-setup.ts",
+  ],
+  globalTeardown: "./tests/stage3b/fixture-teardown.ts",
   use: {
     baseURL,
     headless: true,
