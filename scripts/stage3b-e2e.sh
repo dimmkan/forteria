@@ -6,7 +6,7 @@ ROOT_NATIVE="$ROOT"
 if pwd -W >/dev/null 2>&1; then ROOT_NATIVE="$(cd "$ROOT" && pwd -W)"; fi
 export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH"
 export DOCKER_CONTEXT=desktop-linux
-IMAGE="${FORTERIA_IMAGE:-forteria:0.4.1}"
+IMAGE="${FORTERIA_IMAGE:-forteria:0.4.2}"
 PORT="${FORTERIA_PORT:-18094}"
 DISABLED_PORT="${FORTERIA_DISABLED_PORT:-18095}"
 RUN_ID="${FORTERIA_E2E_RUN_ID:-$(date +%s)-$$}"
@@ -438,13 +438,32 @@ json.dump({
 PY
 chmod 600 "$TMP/stage3b-fixture.json"
 set -o pipefail
-FORTERIA_BASE_URL="$BASE" FORTERIA_TARGET_ROLE=general \
-  FORTERIA_TARGET_RUN_ID="$RUN_ID" FORTERIA_TARGET_CONTAINER="$NAME" \
-  FORTERIA_TARGET_CONTAINER_ID="$(docker inspect "$NAME" --format '{{.Id}}')" \
-  FORTERIA_STAGE3B_FIXTURE="$TMP/stage3b-fixture.json" \
-  FORTERIA_STAGE3B_EVIDENCE="$EVIDENCE_NATIVE" STAGE3B_PASSWORD="$TEST_PASSWORD" \
-  npm --prefix "$ROOT_NATIVE/web" run test:browser:stage3b 2>&1 | tee "$EVIDENCE/playwright.log"
-grep -Eq '(^|[[:space:]])5 passed([[:space:]]|$)' "$EVIDENCE/playwright.log" || fail "Stage 3B browser suite did not report 5 passed"
-printf 'STAGE3B_RESULT=PASS\nRUN_ID=%s\nIMAGE=%s\nREVISION=%s\nCONTAINER=%s\nDISABLED_CONTAINER=%s\nEVIDENCE=%s\n' \
+for LOCALE in ru en; do
+  FORTERIA_BASE_URL="$BASE" FORTERIA_LOCALE="$LOCALE" FORTERIA_TARGET_ROLE=general \
+    FORTERIA_TARGET_RUN_ID="$RUN_ID" FORTERIA_TARGET_CONTAINER="$NAME" \
+    FORTERIA_TARGET_CONTAINER_ID="$(docker inspect "$NAME" --format '{{.Id}}')" \
+    FORTERIA_STAGE3B_FIXTURE="$TMP/stage3b-fixture.json" \
+    FORTERIA_STAGE3B_EVIDENCE="$EVIDENCE_NATIVE" STAGE3B_PASSWORD="$TEST_PASSWORD" \
+    npm --prefix "$ROOT_NATIVE/web" run test:browser:stage3b 2>&1 | tee "$EVIDENCE/playwright-$LOCALE.log"
+  grep -Eq '(^|[[:space:]])5 passed([[:space:]]|$)' "$EVIDENCE/playwright-$LOCALE.log" || fail "Stage 3B $LOCALE browser suite did not report 5 passed"
+  if [[ "$LOCALE" == ru ]]; then
+    for item in \
+      'projects/epd%2Fagents-renamed%2Fcreated-agents' \
+      'projects/epd%2Fsecret-parent%2Fsecret-child%2Fpartial-nested-repository'; do
+      status="$(call owner GET "/api/v4/$item" '' "$TMP/browser-cleanup.json")"
+      if [[ "$status" == 200 ]]; then
+        CLEANUP_ID="$(json_number id < "$TMP/browser-cleanup.json")"
+        [[ "$(call owner DELETE "/api/v4/projects/$CLEANUP_ID" '' "$TMP/browser-cleanup-delete.json")" == 202 ]] || fail "browser project cleanup $item"
+      fi
+    done
+    status="$(call owner GET '/api/v4/groups/epd%2Fagents-renamed%2Fcreated-subgroup' '' "$TMP/browser-cleanup-group.json")"
+    if [[ "$status" == 200 ]]; then
+      CLEANUP_GROUP_ID="$(json_number id < "$TMP/browser-cleanup-group.json")"
+      call owner DELETE "/api/v4/groups/$CLEANUP_GROUP_ID" '' "$TMP/browser-cleanup-group-delete.json" > /dev/null
+    fi
+    [[ "$(call owner PUT "/api/v4/groups/$AGENTS_ID" '{"path":"agents"}' "$TMP/browser-restore-agents.json")" == 200 ]] || fail "restore agents path for EN"
+  fi
+done
+printf 'STAGE3B_RESULT=PASS\nLOCALES=ru,en\nRUN_ID=%s\nIMAGE=%s\nREVISION=%s\nCONTAINER=%s\nDISABLED_CONTAINER=%s\nEVIDENCE=%s\n' \
   "$RUN_ID" "$IMAGE" "$ACTUAL_REVISION" "$NAME" "$DISABLED_NAME" "$EVIDENCE" | tee "$EVIDENCE/result.txt"
-pass "production browser acceptance and screenshots"
+pass "production browser acceptance and screenshots in RU and EN"

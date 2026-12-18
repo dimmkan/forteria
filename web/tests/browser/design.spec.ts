@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { installLocale, locale, tr } from "../locale";
 
 async function expectBrandAssets(page: Page) {
   const manifestResponse = await page.request.get("/manifest.webmanifest");
@@ -49,7 +50,8 @@ async function expectBrandAssets(page: Page) {
 }
 
 for (const width of [1440, 375]) {
-  test(`design foundation at ${width}px`, async ({ page }) => {
+  test(`design foundation at ${width}px (${locale})`, async ({ page }) => {
+    await installLocale(page);
     test.skip(
       Boolean(process.env.FORTERIA_BASE_URL),
       "development-only preview",
@@ -73,24 +75,28 @@ for (const width of [1440, 375]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto("/design-preview");
     await expect(
-      page.getByRole("heading", { name: "Основа визуальной системы" }),
+      page.getByRole("heading", { name: tr("preview.title") }),
     ).toBeVisible();
     const lockup = page.getByRole("img", { name: "Forteria", exact: true });
     await expect(lockup).toBeVisible();
     expect(
       await lockup.evaluate((image: HTMLImageElement) => image.naturalWidth),
     ).toBeGreaterThan(0);
-    await page.getByRole("button", { name: "Обычная", exact: true }).click();
-    await expect(page.getByText("Проверенных взаимодействий: 1")).toBeVisible();
-    await page.getByLabel("Название", { exact: true }).fill("Forteria");
-    await expect(page.getByLabel("Название", { exact: true })).toHaveValue(
-      "Forteria",
-    );
+    await page
+      .getByRole("button", { name: tr("preview.default"), exact: true })
+      .click();
     await expect(
-      page.getByRole("button", { name: "Недоступно", exact: true }),
+      page.getByText(tr("preview.interactions", { count: 1 })),
+    ).toBeVisible();
+    await page.getByLabel(tr("common.name"), { exact: true }).fill("Forteria");
+    await expect(
+      page.getByLabel(tr("common.name"), { exact: true }),
+    ).toHaveValue("Forteria");
+    await expect(
+      page.getByRole("button", { name: tr("preview.disabled"), exact: true }),
     ).toBeDisabled();
     await expect(
-      page.getByRole("button", { name: "Сохранение", exact: true }),
+      page.getByRole("button", { name: tr("preview.saving"), exact: true }),
     ).toBeDisabled();
     await page.keyboard.press("Tab");
     expect(
@@ -103,12 +109,13 @@ for (const width of [1440, 375]) {
     expect(failedResponses).toEqual([]);
     await mkdir("../.cache/stage2-browser", { recursive: true });
     await page.screenshot({
-      path: `../.cache/stage2-browser/design-preview-${width}.png`,
+      path: `../.cache/stage2-browser/design-preview-${width}-${locale}.png`,
       fullPage: true,
     });
   });
 
-  test(`home brand and assets at ${width}px`, async ({ page }) => {
+  test(`home brand and assets at ${width}px (${locale})`, async ({ page }) => {
+    await installLocale(page);
     const errors: string[] = [];
     const failedResponses: string[] = [];
     page.on("console", (message) => {
@@ -148,7 +155,7 @@ for (const width of [1440, 375]) {
     expect(failedResponses).toEqual([]);
     await mkdir("../.cache/stage2-browser", { recursive: true });
     await page.screenshot({
-      path: `../.cache/stage2-browser/home-${width}.png`,
+      path: `../.cache/stage2-browser/home-${width}-${locale}.png`,
       fullPage: true,
     });
   });

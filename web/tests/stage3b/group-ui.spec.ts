@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { installLocale, locale, tr } from "../locale";
 
 const fixture = JSON.parse(
   readFileSync(process.env.FORTERIA_STAGE3B_FIXTURE!, "utf8"),
@@ -57,7 +58,7 @@ function watch(page: Page) {
 async function screenshot(page: Page, name: string) {
   await mkdir(evidence, { recursive: true });
   await page.screenshot({
-    path: resolve(evidence, `${name}.png`),
+    path: resolve(evidence, `${name}-${locale}.png`),
     fullPage: true,
   });
 }
@@ -72,19 +73,23 @@ async function expectNoOverflow(page: Page) {
 
 async function login(page: Page, username: string) {
   await page.goto("/login");
-  await page.getByLabel("Username или email").fill(username);
-  await page.getByLabel("Пароль", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await page.getByLabel(tr("auth.loginOrEmail")).fill(username);
+  await page.getByLabel(tr("auth.password"), { exact: true }).fill(password);
+  await page
+    .getByRole("button", { name: tr("auth.login"), exact: true })
+    .click();
   await expect(
-    page.getByRole("heading", { name: `Добро пожаловать, ${username}` }),
+    page.getByRole("heading", { name: tr("auth.welcome", { name: username }) }),
   ).toBeVisible();
 }
 
 async function logout(page: Page) {
   await page.locator(".user-summary").click();
-  await page.getByRole("button", { name: "Выйти", exact: true }).click();
+  await page
+    .getByRole("button", { name: tr("auth.logout"), exact: true })
+    .click();
   await expect(
-    page.getByRole("heading", { name: "Вход в Forteria" }),
+    page.getByRole("heading", { name: tr("auth.loginTitle") }),
   ).toBeVisible();
 }
 
@@ -96,7 +101,10 @@ function row(page: Page, name: string) {
 
 async function expand(page: Page, name: string) {
   await row(page, name)
-    .getByRole("button", { name: `Показать содержимое ${name}`, exact: true })
+    .getByRole("button", {
+      name: tr("groups.showChildren", { name }),
+      exact: true,
+    })
     .click();
 }
 
@@ -106,10 +114,10 @@ async function expectHomeCentered(page: Page, single: boolean) {
   await expect(hero).toBeVisible();
   await expect(actions).toBeVisible();
   await expect(
-    actions.getByRole("link", { name: "Войти", exact: true }),
+    actions.getByRole("link", { name: tr("auth.login"), exact: true }),
   ).toBeVisible();
   await expect(
-    actions.getByRole("link", { name: "Создать аккаунт", exact: true }),
+    actions.getByRole("link", { name: tr("auth.registerAction"), exact: true }),
   ).toHaveCount(single ? 0 : 1);
   const delta = await page.evaluate(() => {
     const heroRect = document
@@ -131,6 +139,7 @@ async function expectHomeCentered(page: Page, single: boolean) {
 test("home actions are centered with registration enabled and disabled", async ({
   page,
 }) => {
+  await installLocale(page);
   const { errors, failed } = watch(page);
   for (const width of [1440, 375]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -148,6 +157,7 @@ test("home actions are centered with registration enabled and disabled", async (
 test("owner creates resources and uses a cached multi-level tree, search and pagination", async ({
   page,
 }) => {
+  await installLocale(page);
   const { errors, failed } = watch(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await login(page, fixture.owner);
@@ -158,10 +168,12 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
   await expect(page.getByTestId("new-subgroup-button")).toBeVisible();
   await expect(page.getByTestId("new-project-button")).toBeVisible();
   await page
-    .getByRole("button", { name: `Скопировать Group ID ${fixture.root_id}` })
+    .getByRole("button", {
+      name: tr("common.copyGroupId", { id: fixture.root_id }),
+    })
     .click();
   await expect(
-    page.getByText("Group ID скопирован.", { exact: true }),
+    page.getByText(tr("common.groupIdCopied"), { exact: true }),
   ).toBeVisible();
   await screenshot(page, "root-group-1440");
 
@@ -173,7 +185,10 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
   await expect(row(page, "Sibling repository")).toHaveCount(0);
   await screenshot(page, "expanded-tree-1440");
   await row(page, "Agents")
-    .getByRole("button", { name: "Скрыть содержимое Agents", exact: true })
+    .getByRole("button", {
+      name: tr("groups.hideChildren", { name: "Agents" }),
+      exact: true,
+    })
     .click();
   await expand(page, "Agents");
   await expect(row(page, "Adapters repository")).toBeVisible();
@@ -183,24 +198,30 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
     String(fixture.root_id),
   );
   await screenshot(page, "project-create-namespace-1440");
-  await page.getByLabel("Название проекта").fill("Created root repository");
-  await page.getByLabel("Путь проекта").fill("created-root");
+  await page.getByLabel(tr("projects.name")).fill("Created root repository");
+  await page.getByLabel(tr("projects.path")).fill("created-root");
   await page
-    .getByRole("button", { name: "Создать проект", exact: true })
+    .getByRole("button", { name: tr("common.createProject"), exact: true })
     .click();
-  await expect(page.getByText("Состояние репозитория: ready.")).toBeVisible();
-  await page.getByRole("link", { name: "Вернуться в группу" }).click();
+  await expect(
+    page.getByText(
+      tr("common.repositoryState", { state: tr("repositoryStates.ready") }),
+    ),
+  ).toBeVisible();
+  await page.getByRole("link", { name: tr("projects.backToGroup") }).click();
   await expect(row(page, "Created root repository")).toBeVisible();
 
   await page.goto(`/groups/${fixture.agents_path}`);
   await page.getByTestId("new-subgroup-button").click();
-  await expect(page.getByLabel("Родительская группа")).toHaveValue(
+  await expect(page.getByLabel(tr("groups.parent"))).toHaveValue(
     String(fixture.agents_id),
   );
-  await page.getByLabel("Название", { exact: true }).fill("Created subgroup");
+  await page
+    .getByLabel(tr("common.name"), { exact: true })
+    .fill("Created subgroup");
   await page.getByLabel("Path", { exact: true }).fill("created-subgroup");
   await page
-    .getByRole("button", { name: "Создать группу", exact: true })
+    .getByRole("button", { name: tr("common.createGroup"), exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "Created subgroup", exact: true }),
@@ -213,13 +234,17 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
   await expect(page.getByTestId("project-namespace-selector")).toHaveValue(
     String(fixture.agents_id),
   );
-  await page.getByLabel("Название проекта").fill("Created agents repository");
-  await page.getByLabel("Путь проекта").fill("created-agents");
+  await page.getByLabel(tr("projects.name")).fill("Created agents repository");
+  await page.getByLabel(tr("projects.path")).fill("created-agents");
   await page
-    .getByRole("button", { name: "Создать проект", exact: true })
+    .getByRole("button", { name: tr("common.createProject"), exact: true })
     .click();
-  await expect(page.getByText("Состояние репозитория: ready.")).toBeVisible();
-  await page.getByRole("link", { name: "Вернуться в группу" }).click();
+  await expect(
+    page.getByText(
+      tr("common.repositoryState", { state: tr("repositoryStates.ready") }),
+    ),
+  ).toBeVisible();
+  await page.getByRole("link", { name: tr("projects.backToGroup") }).click();
   await expect(row(page, "Created agents repository")).toBeVisible();
 
   await page.goto(`/groups/${fixture.root_path}`);
@@ -231,7 +256,7 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
       await new Promise((done) => setTimeout(done, 50));
     await route.continue();
   });
-  const search = page.getByLabel("Поиск подгрупп и проектов");
+  const search = page.getByLabel(tr("groups.search"));
   const staleRequest = page.waitForRequest((request) =>
     request.url().includes("search=Root+repository"),
   );
@@ -248,22 +273,26 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
 
   await page.goto(`/groups/${fixture.paging_path}`);
   await expect(page.locator(".group-tree-row")).toHaveCount(20);
-  await page.getByRole("button", { name: "Вперёд", exact: true }).click();
+  await page
+    .getByRole("button", { name: tr("common.next"), exact: true })
+    .click();
   await expect(row(page, "Page 20")).toBeVisible();
   await expect(page.locator(".group-tree-row")).toHaveCount(1);
-  await page.getByRole("button", { name: "Назад", exact: true }).click();
+  await page
+    .getByRole("button", { name: tr("common.previous"), exact: true })
+    .click();
   await expect(row(page, "Page 00")).toBeVisible();
   await expect(page.locator(".group-tree-row")).toHaveCount(20);
 
   await page.goto("/epd/created-root/-/settings/general");
   await page
-    .getByRole("button", { name: "Удалить проект", exact: true })
+    .getByRole("button", { name: tr("settings.deleteProject"), exact: true })
     .click();
   await page
-    .getByLabel("Full project path", { exact: true })
+    .getByLabel(tr("settings.fullPath"), { exact: true })
     .fill("epd/created-root");
   await page
-    .getByRole("button", { name: "Удалить навсегда", exact: true })
+    .getByRole("button", { name: tr("settings.deleteForever"), exact: true })
     .click();
   await expect(page).toHaveURL(/\/projects$/);
   await page.goto(`/groups/${fixture.root_path}`);
@@ -276,11 +305,14 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
 test("group, project and repository breadcrumbs survive navigation and rename", async ({
   page,
 }) => {
+  await installLocale(page);
   const { errors, failed } = watch(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await login(page, fixture.owner);
   await page.goto(`/groups/${fixture.adapters_path}`);
-  const groupCrumbs = page.getByRole("navigation", { name: "Хлебные крошки" });
+  const groupCrumbs = page.getByRole("navigation", {
+    name: tr("navigation.breadcrumbs"),
+  });
   await expect(groupCrumbs.getByRole("link", { name: "EPD" })).toHaveAttribute(
     "href",
     `/groups/${fixture.root_path}`,
@@ -311,7 +343,7 @@ test("group, project and repository breadcrumbs survive navigation and rename", 
     page.getByRole("heading", { name: "Adapters repository", exact: true }),
   ).toBeVisible();
   const projectCrumbs = page.getByRole("navigation", {
-    name: "Навигация по проекту",
+    name: tr("navigation.projectBreadcrumbs"),
   });
   await expect(projectCrumbs.getByRole("link", { name: "EPD" })).toBeVisible();
   await expect(
@@ -340,7 +372,7 @@ test("group, project and repository breadcrumbs survive navigation and rename", 
     page.getByText("Stage 3B nested file", { exact: true }),
   ).toBeVisible();
   const repositoryCrumbs = page.getByRole("navigation", {
-    name: "Repository path",
+    name: tr("navigation.repositoryPath"),
   });
   await repositoryCrumbs
     .getByRole("link", { name: "docs", exact: true })
@@ -362,32 +394,34 @@ test("group, project and repository breadcrumbs survive navigation and rename", 
   await expect(page.locator(".blob-line-number").first()).toHaveText("1");
   await page.goto(`/${encodedProject}/-/tree/refs/review-hidden/secret`);
   await expect(
-    page.getByText("Repository Object Not Found", { exact: false }),
+    page.getByText(tr("errors.repositoryObjectNotFound"), { exact: false }),
   ).toBeVisible();
 
   await page.goto(`/groups/${fixture.agents_path}/settings`);
   await screenshot(page, "group-settings-1440");
   await page.goto(`/${fixture.project_path}/-/settings/general`);
-  await expect(page.getByLabel("Project name", { exact: true })).toBeVisible();
+  await expect(
+    page.getByLabel(tr("settings.projectName"), { exact: true }),
+  ).toBeVisible();
   await screenshot(page, "project-settings-1440");
 
   await page.goto(`/groups/${fixture.agents_path}/settings`);
   await page.getByLabel("Path", { exact: true }).fill("agents-renamed");
-  await page.getByRole("button", { name: "Сохранить изменения" }).click();
+  await page.getByRole("button", { name: tr("common.save") }).click();
   await expect(page).toHaveURL(/\/groups\/epd\/agents-renamed\/settings$/);
   await expect(
-    page.getByText("Настройки сохранены", { exact: true }),
+    page.getByText(tr("common.saved"), { exact: true }),
   ).toBeVisible();
   await page.goto("/groups/epd/agents-renamed/adapters");
   const renamedCrumbs = page.getByRole("navigation", {
-    name: "Хлебные крошки",
+    name: tr("navigation.breadcrumbs"),
   });
   await expect(
     renamedCrumbs.getByRole("link", { name: "Agents", exact: true }),
   ).toHaveAttribute("href", "/groups/epd/agents-renamed");
   await page.goto("/groups/epd/agents/adapters");
   await expect(
-    page.getByText("Group Not Found", { exact: false }),
+    page.getByText(tr("errors.groupNotFound"), { exact: false }),
   ).toBeVisible();
   fixture.agents_path = "epd/agents-renamed";
   fixture.adapters_path = "epd/agents-renamed/adapters";
@@ -399,6 +433,7 @@ test("group, project and repository breadcrumbs survive navigation and rename", 
 test("role-aware controls, mobile drawer and leave group remain functional", async ({
   page,
 }) => {
+  await installLocale(page);
   const { errors, failed } = watch(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await login(page, fixture.developer);
@@ -413,7 +448,9 @@ test("role-aware controls, mobile drawer and leave group remain functional", asy
   await expect(page.getByTestId("new-subgroup-button")).toHaveCount(0);
   await page.setViewportSize({ width: 375, height: 1000 });
   await page.reload();
-  await page.getByRole("button", { name: "Открыть навигацию" }).click();
+  await page
+    .getByRole("button", { name: tr("navigation.openContext") })
+    .click();
   await expect(page.locator("#context-sidebar")).toHaveClass(
     /context-sidebar--open/,
   );
@@ -433,7 +470,7 @@ test("role-aware controls, mobile drawer and leave group remain functional", asy
     /context-sidebar--open/,
   );
   await expect(
-    page.getByRole("button", { name: "Открыть навигацию" }),
+    page.getByRole("button", { name: tr("navigation.openContext") }),
   ).toBeFocused();
   await screenshot(page, "mobile-group-375");
   await expand(page, "Agents");
@@ -444,7 +481,7 @@ test("role-aware controls, mobile drawer and leave group remain functional", asy
 
   page.once("dialog", (dialog) => dialog.accept());
   await page
-    .getByRole("button", { name: "Покинуть группу", exact: true })
+    .getByRole("button", { name: tr("groups.leave"), exact: true })
     .click();
   await expect(page).toHaveURL(/\/groups$/);
   expect(errors).toEqual([]);
@@ -454,6 +491,7 @@ test("role-aware controls, mobile drawer and leave group remain functional", asy
 test("partial namespace chains stay safe and New project crumbs follow selection", async ({
   page,
 }) => {
+  await installLocale(page);
   const { errors, failed } = watch(page);
   const unauthorizedRequests: string[] = [];
   page.on("request", (request) => {
@@ -466,7 +504,7 @@ test("partial namespace chains stay safe and New project crumbs follow selection
   await login(page, fixture.nestedguest);
   await page.goto(`/groups/${fixture.secret_child_path}`);
   const groupCrumbs = page.getByRole("navigation", {
-    name: "Хлебные крошки",
+    name: tr("navigation.breadcrumbs"),
   });
   await expect(
     groupCrumbs.getByRole("link", { name: "EPD", exact: true }),
@@ -491,7 +529,7 @@ test("partial namespace chains stay safe and New project crumbs follow selection
   await login(page, fixture.projectguest);
   await page.goto(`/${fixture.secret_project_path}`);
   const projectCrumbs = page.getByRole("navigation", {
-    name: "Навигация по проекту",
+    name: tr("navigation.projectBreadcrumbs"),
   });
   await expect(
     projectCrumbs.getByRole("link", { name: "EPD", exact: true }),
@@ -517,7 +555,7 @@ test("partial namespace chains stay safe and New project crumbs follow selection
     String(fixture.secret_child_id),
   );
   const partialCreateCrumbs = page.getByRole("navigation", {
-    name: "Хлебные крошки",
+    name: tr("navigation.breadcrumbs"),
   });
   await expect(
     partialCreateCrumbs.getByRole("link", { name: "EPD", exact: true }),
@@ -538,12 +576,16 @@ test("partial namespace chains stay safe and New project crumbs follow selection
     }),
   ).toHaveCount(0);
   await screenshot(page, "project-create-nested-partial-1440");
-  await page.getByLabel("Название проекта").fill("Partial nested repository");
-  await page.getByLabel("Путь проекта").fill("partial-nested-repository");
+  await page.getByLabel(tr("projects.name")).fill("Partial nested repository");
+  await page.getByLabel(tr("projects.path")).fill("partial-nested-repository");
   await page
-    .getByRole("button", { name: "Создать проект", exact: true })
+    .getByRole("button", { name: tr("common.createProject"), exact: true })
     .click();
-  await expect(page.getByText("Состояние репозитория: ready.")).toBeVisible();
+  await expect(
+    page.getByText(
+      tr("common.repositoryState", { state: tr("repositoryStates.ready") }),
+    ),
+  ).toBeVisible();
   expect(unauthorizedRequests).toEqual([]);
 
   await logout(page);
@@ -553,7 +595,7 @@ test("partial namespace chains stay safe and New project crumbs follow selection
     String(fixture.adapters_id),
   );
   const createCrumbs = page.getByRole("navigation", {
-    name: "Хлебные крошки",
+    name: tr("navigation.breadcrumbs"),
   });
   await expect(
     createCrumbs.getByRole("link", { name: "EPD", exact: true }),

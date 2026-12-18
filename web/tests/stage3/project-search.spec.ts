@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { installLocale, locale, tr } from "../locale";
 
 function deferred() {
   let resolve!: () => void;
@@ -61,14 +62,17 @@ async function afterResponse(page: Page) {
 }
 
 async function search(page: Page, value: string) {
-  await page.getByLabel("Поиск проектов").fill(value);
-  await page.getByRole("button", { name: "Найти", exact: true }).click();
+  await page.getByLabel(tr("projects.searchLabel")).fill(value);
+  await page
+    .getByRole("button", { name: tr("common.search"), exact: true })
+    .click();
 }
 
 for (const width of [1440, 375]) {
-  test(`project search request sequencing keeps filtered results and pagination at ${width}px`, async ({
+  test(`project search request sequencing keeps filtered results and pagination at ${width}px (${locale})`, async ({
     page,
   }) => {
+    await installLocale(page);
     await page.setViewportSize({ width, height: 1000 });
     const initial = deferred();
     const initialSeen = deferred();
@@ -100,7 +104,7 @@ for (const width of [1440, 375]) {
     ).toBeVisible();
     await expect(page.locator(".f-skeleton")).toHaveCount(0);
     await expect(page.locator(".pagination")).toContainText(
-      "Страница 1 из 3 · 21",
+      tr("common.pageOfTotal", { page: 1, pages: 3, total: 21 }),
     );
 
     initial.resolve();
@@ -114,26 +118,32 @@ for (const width of [1440, 375]) {
       page.getByText("Stale unfiltered", { exact: true }),
     ).toHaveCount(0);
     await expect(page.locator(".pagination")).toContainText(
-      "Страница 1 из 3 · 21",
+      tr("common.pageOfTotal", { page: 1, pages: 3, total: 21 }),
     );
     await expect(page.locator(".f-skeleton")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Вперёд", exact: true }).click();
+    await page
+      .getByRole("button", { name: tr("common.next"), exact: true })
+      .click();
     await expect(page.locator(".pagination")).toContainText(
-      "Страница 2 из 3 · 21",
+      tr("common.pageOfTotal", { page: 2, pages: 3, total: 21 }),
     );
-    await expect(page.getByLabel("Поиск проектов")).toHaveValue(
+    await expect(page.getByLabel(tr("projects.searchLabel"))).toHaveValue(
       "Maintainer update",
     );
     await expect(page.locator(".project-list-row")).toHaveCount(1);
   });
 
-  test(`project search ignores stale errors, successes and rapid queries at ${width}px`, async ({
+  test(`project search ignores stale errors, successes and rapid queries at ${width}px (${locale})`, async ({
     browser,
   }) => {
     const context = await browser.newContext({
       viewport: { width, height: 1000 },
     });
+    await context.addInitScript(
+      ({ key, value }) => window.localStorage.setItem(key, value),
+      { key: "forteria.locale", value: locale },
+    );
     const page = await context.newPage();
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -200,13 +210,13 @@ for (const width of [1440, 375]) {
     );
     currentError.resolve();
     await expect(secondPage.getByRole("alert")).toContainText(
-      "current failure",
+      tr("errors.server"),
     );
     oldSuccess.resolve();
     await (await staleSuccessResponse).finished();
     await afterResponse(secondPage);
     await expect(secondPage.getByRole("alert")).toContainText(
-      "current failure",
+      tr("errors.server"),
     );
     await expect(
       secondPage.getByText("Stale success", { exact: true }),
@@ -256,7 +266,7 @@ for (const width of [1440, 375]) {
     firstSearch.resolve();
     await (await firstSearchResponse).finished();
     await afterResponse(thirdPage);
-    await expect(thirdPage.getByLabel("Поиск проектов")).toHaveValue(
+    await expect(thirdPage.getByLabel(tr("projects.searchLabel"))).toHaveValue(
       "Maintainer update",
     );
     await expect(thirdPage).toHaveURL(/search=Maintainer\+update/);
@@ -268,7 +278,7 @@ for (const width of [1440, 375]) {
       thirdPage.getByText("First stale", { exact: true }),
     ).toHaveCount(0);
     await expect(thirdPage.locator(".pagination")).toContainText(
-      "Страница 1 из 3 · 21",
+      tr("common.pageOfTotal", { page: 1, pages: 3, total: 21 }),
     );
     await expect(thirdPage.locator(".f-skeleton")).toHaveCount(0);
 
@@ -286,7 +296,7 @@ for (const width of [1440, 375]) {
     abandoned.resolve();
     await afterResponse(thirdPage);
     await expect(
-      thirdPage.getByRole("heading", { name: "Вход в Forteria" }),
+      thirdPage.getByRole("heading", { name: tr("auth.loginTitle") }),
     ).toBeVisible();
     expect(errors).toEqual([]);
     await context.close();

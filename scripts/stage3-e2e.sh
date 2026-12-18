@@ -3,7 +3,7 @@ set -eEuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT_NATIVE="$ROOT"
 if pwd -W >/dev/null 2>&1; then ROOT_NATIVE="$(cd "$ROOT" && pwd -W)"; fi
-IMAGE="${FORTERIA_IMAGE:-forteria:0.4.0}"
+IMAGE="${FORTERIA_IMAGE:-forteria:0.4.2}"
 PORT="${FORTERIA_PORT:-18090}"
 RUN_ID="${FORTERIA_E2E_RUN_ID:-$(date +%s)-$$}"
 NAME="${FORTERIA_CONTAINER:-forteria-stage3-$RUN_ID}"
@@ -449,10 +449,19 @@ mkdir -p "$ROOT/.cache/stage3-browser"
 python -c 'import json,sys; json.dump({"project_id":int(sys.argv[1]),"project_path":"stage3/team/repo-renamed","empty_path":"stage3/team/empty","private_path":"private-stage3/private-repo","internal_path":"internal-stage3/internal-repo","main_sha":sys.argv[2],"large_size":1100000,"owner":"owner","maintainer":"maintainer","external_url":sys.argv[4]},open(sys.argv[3],"w"))' \
   "$PROJECT_ID" "$MAIN_SHA" "$ROOT_NATIVE/.cache/stage3-browser/fixture.json" "$BASE"
 chmod 600 "$ROOT/.cache/stage3-browser/fixture.json"
-FORTERIA_BASE_URL="$BASE" FORTERIA_STAGE3_FIXTURE="$ROOT_NATIVE/.cache/stage3-browser/fixture.json" \
-  STAGE3_OWNER_PASSWORD="$TEST_PASSWORD" STAGE3_MAINTAINER_PASSWORD="$TEST_PASSWORD" \
-  npm --prefix "$ROOT_NATIVE/web" run test:browser -- --config=playwright.stage3.config.ts 2>&1 | tee "$EVIDENCE/playwright.log"
-pass "production Chromium repository/settings tests and screenshots"
+for LOCALE in ru en; do
+  if [[ "$LOCALE" == en ]]; then
+    for width in 1440 375; do
+      [[ "$(create_project "$ROOT_ID" "Settings $width" ui-settings-$width public "$TMP/ui-settings-$width-en.json")" == 201 ]] || fail "EN UI settings $width"
+      [[ "$(create_project "$ROOT_ID" "Delete $width" ui-delete-$width public "$TMP/ui-delete-$width-en.json")" == 201 ]] || fail "EN UI delete $width"
+    done
+  fi
+  FORTERIA_BASE_URL="$BASE" FORTERIA_LOCALE="$LOCALE" FORTERIA_STAGE3_FIXTURE="$ROOT_NATIVE/.cache/stage3-browser/fixture.json" \
+    STAGE3_OWNER_PASSWORD="$TEST_PASSWORD" STAGE3_MAINTAINER_PASSWORD="$TEST_PASSWORD" \
+    npm --prefix "$ROOT_NATIVE/web" run test:browser -- --config=playwright.stage3.config.ts 2>&1 | tee "$EVIDENCE/playwright-$LOCALE.log"
+  grep -Eq '(^|[[:space:]])4 passed([[:space:]]|$)' "$EVIDENCE/playwright-$LOCALE.log" || fail "Stage 3 $LOCALE browser suite did not report 4 passed"
+done
+pass "production Chromium repository/settings tests and screenshots in RU and EN"
 
 step persistence-and-secret-scan
 docker stop --time 45 "$NAME" > /dev/null
