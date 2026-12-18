@@ -56,7 +56,7 @@ export const ru = {
     displayName: "Отображаемое имя",
     namePlaceholder: "Иван Петров",
     usernamePlaceholder: "ivan",
-    emailPlaceholder: "ivan@example.com",
+    emailPlaceholder: "ivan{'@'}example.com",
     noAccount: "Нет аккаунта?",
     backToLogin: "Вернуться ко входу",
     passwordHelp: "От 8 до 128 байт.",

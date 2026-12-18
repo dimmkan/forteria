@@ -115,6 +115,34 @@ describe("centralized locale catalogs", () => {
     }
   });
 
+  it("renders localized form placeholders in both locales", () => {
+    const i18n = createI18n({
+      legacy: false,
+      locale: "ru",
+      messages: { ru, en },
+    });
+    for (const locale of ["ru", "en"] as const) {
+      i18n.global.locale.value = locale;
+      expect({
+        groupName: i18n.global.t("groups.namePlaceholder"),
+        groupPath: i18n.global.t("groups.pathPlaceholder"),
+        projectName: i18n.global.t("projects.namePlaceholder"),
+        projectPath: i18n.global.t("projects.pathPlaceholder"),
+        username: i18n.global.t("auth.usernamePlaceholder"),
+        email: i18n.global.t("auth.emailPlaceholder"),
+        member: i18n.global.t("members.usernamePlaceholder"),
+      }).toEqual({
+        groupName: locale === "ru" ? "Платформа" : "Platform",
+        groupPath: "platform",
+        projectName: locale === "ru" ? "Демо" : "Demo",
+        projectPath: "demo",
+        username: "ivan",
+        email: "ivan@example.com",
+        member: locale === "ru" ? "ivan" : "username",
+      });
+    }
+  });
+
   it("references every catalog key from application code", () => {
     const source = sourceFiles(resolve("src"))
       .filter((path) => !path.includes("/i18n/locales/"))

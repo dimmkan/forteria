@@ -57,7 +57,7 @@ export const en: MessageSchema = {
     displayName: "Display name",
     namePlaceholder: "Ivan Petrov",
     usernamePlaceholder: "ivan",
-    emailPlaceholder: "ivan@example.com",
+    emailPlaceholder: "ivan{'@'}example.com",
     noAccount: "Don't have an account?",
     backToLogin: "Back to sign in",
     passwordHelp: "Between 8 and 128 bytes.",
