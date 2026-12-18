@@ -495,7 +495,12 @@ test("role-aware controls, mobile drawer and leave group remain functional", asy
   await expect(page.getByTestId("new-project-button")).toHaveCount(0);
   await expect(page.getByTestId("new-subgroup-button")).toHaveCount(0);
   await page.setViewportSize({ width: 375, height: 1000 });
+  const csrfRestored = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/auth/csrf") && response.status() === 200,
+  );
   await page.reload();
+  await csrfRestored;
   await page
     .getByRole("button", { name: tr("navigation.openContext") })
     .click();
