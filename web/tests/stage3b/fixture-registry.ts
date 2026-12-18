@@ -77,7 +77,11 @@ export async function ownerSession() {
     const login = await responseJSON<{ csrf_token: string }>(
       await api.post("/auth/login", {
         headers: { "X-CSRF-Token": preAuth.csrf_token },
-        data: { username: "owner", password: required("STAGE3B_PASSWORD") },
+        data: {
+          login: "owner",
+          password: required("STAGE3B_PASSWORD"),
+          next: "/",
+        },
       }),
     );
     return { api, csrf: login.csrf_token };
