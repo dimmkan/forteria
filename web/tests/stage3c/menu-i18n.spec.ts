@@ -296,7 +296,7 @@ test("complete localized user flow with real groups, project, repository and set
   await expect(page).toHaveTitle(`${tr("app.titleHome")} | Forteria`);
 
   await page.goto("/groups/new");
-  const groupNameInput = page.getByLabel(tr("common.name"), { exact: true });
+  const groupNameInput = page.locator("#group-name");
   await expect(groupNameInput).toHaveAttribute(
     "placeholder",
     tr("groups.namePlaceholder"),
