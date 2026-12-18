@@ -13,7 +13,7 @@ BASE="http://127.0.0.1:$PORT"
 if ! command -v docker >/dev/null 2>&1 && [[ -x '/c/Program Files/Docker/Docker/resources/bin/docker.exe' ]]; then
   export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH"
 fi
-EXPECTED_REVISION="${FORTERIA_EXPECTED_REVISION:-$(git -C "$ROOT" rev-parse HEAD)}"
+EXPECTED_REVISION="${FORTERIA_EXPECTED_REVISION:-$(git -C "$ROOT_NATIVE" rev-parse HEAD)}"
 export MSYS_NO_PATHCONV=1
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/forteria-stage3.XXXXXXXX")"
 if pwd -W >/dev/null 2>&1; then TMP="$(cd "$TMP" && pwd -W)"; fi
