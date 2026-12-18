@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { expectNoRawKeys, installLocale, locale, tr, trFor } from "../locale";
 
@@ -120,6 +120,7 @@ async function expectWithinViewport(page: Page, selector: string) {
   expect(bounds!.y).toBeGreaterThanOrEqual(0);
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport!.width + 1);
   expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport!.height + 1);
+  return bounds!;
 }
 
 async function expectNoOverflow(page: Page) {
@@ -410,6 +411,14 @@ test("responsive Menu, popovers and centered home actions", async ({
 }) => {
   await installLocale(page);
   const { errors, failed } = watch(page);
+  const measurements: {
+    width: number;
+    height: number;
+    homeCenterDeltaPx?: number;
+    menu?: { x: number; y: number; width: number; height: number };
+    userPopover?: { x: number; y: number; width: number; height: number };
+    horizontalOverflow: boolean;
+  }[] = [];
   for (const [width, height] of [
     [375, 812],
     [768, 900],
@@ -434,7 +443,14 @@ test("responsive Menu, popovers and centered home actions", async ({
     expect(delta).toBeLessThanOrEqual(2);
     await expectNoOverflow(page);
     await openGlobalMenu(page);
-    await expectWithinViewport(page, "#global-menu-navigation");
+    const menu = await expectWithinViewport(page, "#global-menu-navigation");
+    measurements.push({
+      width,
+      height,
+      homeCenterDeltaPx: delta,
+      menu,
+      horizontalOverflow: false,
+    });
     await page.keyboard.press("Escape");
   }
   await login(page);
@@ -442,10 +458,20 @@ test("responsive Menu, popovers and centered home actions", async ({
     await page.setViewportSize({ width, height: width === 1281 ? 688 : 900 });
     await page.locator(".user-summary").click();
     await expect(page.locator(".user-menu__popover")).toBeVisible();
-    await expectWithinViewport(page, ".user-menu__popover");
+    const userPopover = await expectWithinViewport(page, ".user-menu__popover");
     await expectNoOverflow(page);
+    measurements.push({
+      width,
+      height: width === 1281 ? 688 : 900,
+      userPopover,
+      horizontalOverflow: false,
+    });
     await page.locator(".user-summary").click();
   }
+  await writeFile(
+    resolve(evidence, "responsive-measurements.json"),
+    `${JSON.stringify({ locale, measurements }, null, 2)}\n`,
+  );
   await screenshot(page, "responsive-final-1440");
   expect(errors).toEqual([]);
   expect(failed).toEqual([]);
