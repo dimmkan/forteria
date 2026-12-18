@@ -328,6 +328,7 @@ test("complete localized user flow with real groups, project, repository and set
     tr("groups.namePlaceholder"),
   );
   await expect(page).toHaveURL(/\/groups\/new$/);
+  await page.locator(".user-summary").click();
   await groupNameInput.fill(`Root ${suffix}`);
   await page.getByLabel("Path", { exact: true }).fill(rootPath);
   await page
