@@ -19,13 +19,13 @@
           id="username"
           v-model="form.username"
           label="Username"
-          placeholder="ivan"
+          :placeholder="t('auth.usernamePlaceholder')"
         />
         <BaseInput
           id="email"
           v-model="form.email"
           label="Email"
-          placeholder="ivan@example.com"
+          :placeholder="t('auth.emailPlaceholder')"
         />
         <div class="f-field">
           <label class="f-label" for="new-password">{{

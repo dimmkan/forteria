@@ -14,7 +14,7 @@
         id="member-username"
         v-model="username"
         :label="t('members.existingUsername')"
-        placeholder="username"
+        :placeholder="t('members.usernamePlaceholder')"
       />
       <div class="f-field">
         <label class="f-label" for="member-role">{{ t("members.role") }}</label>

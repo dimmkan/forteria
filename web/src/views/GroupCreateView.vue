@@ -18,13 +18,13 @@
         id="group-name"
         v-model="name"
         :label="t('common.name')"
-        placeholder="Platform"
+        :placeholder="t('groups.namePlaceholder')"
       />
       <BaseInput
         id="group-path"
         v-model="path"
         :label="t('common.path')"
-        placeholder="platform"
+        :placeholder="t('groups.pathPlaceholder')"
       />
       <div class="f-field">
         <label class="f-label" for="visibility">{{

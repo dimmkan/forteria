@@ -296,9 +296,39 @@ test("complete localized user flow with real groups, project, repository and set
   await expect(page).toHaveTitle(`${tr("app.titleHome")} | Forteria`);
 
   await page.goto("/groups/new");
-  await page
-    .getByLabel(tr("common.name"), { exact: true })
-    .fill(`Root ${suffix}`);
+  const groupNameInput = page.getByLabel(tr("common.name"), { exact: true });
+  await expect(groupNameInput).toHaveAttribute(
+    "placeholder",
+    tr("groups.namePlaceholder"),
+  );
+  await expect(groupNameInput).toHaveAttribute(
+    "placeholder",
+    locale === "ru" ? "Платформа" : "Platform",
+  );
+  await screenshot(page, "group-create-placeholder-1440");
+  await page.evaluate(() => {
+    document.body.dataset.stage3cOpenForm = "groups-new";
+  });
+  await page.locator(".user-summary").click();
+  await selectLocale(page, otherLocale);
+  await expect(groupNameInput).toHaveAttribute(
+    "placeholder",
+    trFor(otherLocale, "groups.namePlaceholder"),
+  );
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-stage3c-open-form",
+    "groups-new",
+  );
+  await screenshot(page, `group-create-placeholder-${otherLocale}-1440`);
+  await page.locator(".user-summary").click();
+  await page.locator(".user-summary").click();
+  await selectLocale(page, locale);
+  await expect(groupNameInput).toHaveAttribute(
+    "placeholder",
+    tr("groups.namePlaceholder"),
+  );
+  await expect(page).toHaveURL(/\/groups\/new$/);
+  await groupNameInput.fill(`Root ${suffix}`);
   await page.getByLabel("Path", { exact: true }).fill(rootPath);
   await page
     .getByRole("button", { name: tr("common.createGroup"), exact: true })
@@ -321,7 +351,19 @@ test("complete localized user flow with real groups, project, repository and set
   await expect(page.getByTestId("project-namespace-selector")).not.toHaveValue(
     "0",
   );
-  await page.getByLabel(tr("projects.name")).fill(`Project ${suffix}`);
+  const projectNameInput = page.getByLabel(tr("projects.name"));
+  await expect(projectNameInput).toHaveAttribute(
+    "placeholder",
+    tr("projects.namePlaceholder"),
+  );
+  if (locale === "ru") {
+    await expect(projectNameInput).toHaveAttribute("placeholder", "Демо");
+    await expect(projectNameInput).not.toHaveAttribute("placeholder", "Demo");
+  } else {
+    await expect(projectNameInput).toHaveAttribute("placeholder", "Demo");
+  }
+  await screenshot(page, "project-create-placeholder-1440");
+  await projectNameInput.fill(`Project ${suffix}`);
   await page.getByLabel(tr("projects.path")).fill(projectPath);
   await page
     .getByRole("button", { name: tr("common.createProject"), exact: true })

@@ -70,13 +70,13 @@
         id="project-name"
         v-model="name"
         :label="t('projects.name')"
-        placeholder="Demo"
+        :placeholder="t('projects.namePlaceholder')"
       />
       <BaseInput
         id="project-path"
         v-model="path"
         :label="t('projects.path')"
-        placeholder="demo"
+        :placeholder="t('projects.pathPlaceholder')"
       />
       <div class="f-field">
         <label class="f-label" for="project-visibility">{{

@@ -135,7 +135,8 @@ describe("centralized locale catalogs", () => {
       path.endsWith(".vue"),
     )) {
       const source = readFileSync(path, "utf8");
-      const template = parseSfc(source).descriptor.template?.content;
+      const descriptor = parseSfc(source).descriptor;
+      const template = descriptor.template?.content;
       if (!template) continue;
       const visit = (
         node:
@@ -151,15 +152,34 @@ describe("centralized locale catalogs", () => {
           for (const property of element.props) {
             if (
               property.type === NodeTypes.ATTRIBUTE &&
-              ["label", "aria-label", "title", "alt"].includes(property.name) &&
+              ["label", "aria-label", "title", "alt", "placeholder"].includes(
+                property.name,
+              ) &&
               property.value?.content &&
-              !["Forteria", "Username", "Email"].includes(
-                property.value.content,
+              !(
+                property.name !== "placeholder" &&
+                ["Forteria", "Username", "Email"].includes(
+                  property.value.content,
+                )
               )
             ) {
               failures.push(
                 `${path}: ${property.name}="${property.value.content}"`,
               );
+            }
+            if (
+              property.type === NodeTypes.DIRECTIVE &&
+              property.name === "bind" &&
+              property.arg?.type === NodeTypes.SIMPLE_EXPRESSION &&
+              property.arg.content === "placeholder" &&
+              property.exp?.type === NodeTypes.SIMPLE_EXPRESSION
+            ) {
+              const literal = property.exp.content
+                .trim()
+                .match(/^(['"])(.*)\1$/);
+              if (literal) {
+                failures.push(`${path}: :placeholder="${literal[2]}"`);
+              }
             }
           }
         }
@@ -178,6 +198,27 @@ describe("centralized locale catalogs", () => {
         }
       };
       visit(baseParse(template));
+    }
+    for (const path of sourceFiles(resolve("src"))) {
+      const source = readFileSync(path, "utf8");
+      const scripts = path.endsWith(".vue")
+        ? [
+            parseSfc(source).descriptor.script?.content,
+            parseSfc(source).descriptor.scriptSetup?.content,
+          ]
+        : [source];
+      for (const script of scripts.filter((value) => value !== undefined)) {
+        const patterns = [
+          /\bplaceholder\s*:\s*(['"])([^'"]+)\1/g,
+          /\.placeholder\s*=\s*(['"])([^'"]+)\1/g,
+          /\.setAttribute\(\s*(['"])placeholder\1\s*,\s*(['"])([^'"]+)\2/g,
+        ];
+        for (const pattern of patterns) {
+          for (const match of script.matchAll(pattern)) {
+            failures.push(`${path}: JS placeholder="${match.at(-1)}"`);
+          }
+        }
+      }
     }
     expect(failures).toEqual([]);
   });

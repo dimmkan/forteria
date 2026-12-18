@@ -10,7 +10,7 @@
           id="login"
           v-model="login"
           :label="t('auth.loginOrEmail')"
-          placeholder="username"
+          :placeholder="t('auth.usernamePlaceholder')"
         />
         <div class="f-field">
           <label class="f-label" for="password">{{ t("auth.password") }}</label>
