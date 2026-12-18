@@ -3,55 +3,68 @@
     <GroupTabs :group="group" />
     <div class="section-header group-list-heading">
       <div>
-        <h2 id="group-overview-title">Подгруппы и проекты</h2>
+        <h2 id="group-overview-title">
+          {{ t("groups.subgroupsAndProjects") }}
+        </h2>
         <span class="text-secondary">
-          {{ group.subgroup_count }} подгрупп ·
-          {{ group.project_count }} проектов
+          {{
+            t(
+              "groups.subgroupCount",
+              { count: formatNumber(group.subgroup_count) },
+              group.subgroup_count,
+            )
+          }}
+          ·
+          {{
+            t(
+              "groups.projectCount",
+              { count: formatNumber(group.project_count) },
+              group.project_count,
+            )
+          }}
         </span>
       </div>
-      <span class="badge">{{ total }}</span>
+      <span class="badge">{{ formatNumber(total) }}</span>
     </div>
     <div class="group-list-toolbar">
       <div class="f-field group-search-field">
-        <label class="sr-only" for="group-children-search">
-          Поиск подгрупп и проектов
-        </label>
+        <label class="sr-only" for="group-children-search">{{
+          t("groups.search")
+        }}</label>
         <input
           id="group-children-search"
           v-model="search"
           class="f-input"
           type="search"
-          placeholder="Поиск подгрупп и проектов"
+          :placeholder="t('groups.search')"
           autocomplete="off"
         />
       </div>
       <div class="f-field">
-        <label class="sr-only" for="group-children-sort">Сортировка</label>
+        <label class="sr-only" for="group-children-sort">{{
+          t("groups.sort")
+        }}</label>
         <select id="group-children-sort" v-model="sort" class="f-input">
-          <option value="name_asc">Имя: по возрастанию</option>
-          <option value="name_desc">Имя: по убыванию</option>
+          <option value="name_asc">{{ t("groups.nameAsc") }}</option>
+          <option value="name_desc">{{ t("groups.nameDesc") }}</option>
         </select>
       </div>
     </div>
     <div class="group-children-list-area">
       <BaseAlert v-if="error" variant="danger">
         {{ error }}
-        <BaseButton type="button" @click="loadRoot(page)">Повторить</BaseButton>
+        <BaseButton type="button" @click="loadRoot(page)">{{
+          t("common.retry")
+        }}</BaseButton>
       </BaseAlert>
       <BaseSkeleton v-else-if="listLoading" />
       <div v-else-if="!roots.length" class="empty-state">
-        <h3>
-          {{ search ? "Ничего не найдено" : "В группе пока нет содержимого" }}
-        </h3>
+        <h3>{{ t(search ? "groups.emptySearch" : "groups.emptyContent") }}</h3>
         <p>
-          {{
-            search
-              ? "Измените поисковый запрос."
-              : "Доступные подгруппы и проекты появятся в этом общем списке."
-          }}
+          {{ t(search ? "groups.emptySearchHelp" : "groups.emptyContentHelp") }}
         </p>
         <BaseButton v-if="search" type="button" @click="search = ''">
-          Очистить поиск
+          {{ t("common.clearSearch") }}
         </BaseButton>
       </div>
       <ul v-else class="group-tree" data-testid="nested-groups-projects-list">
@@ -70,15 +83,20 @@
           :disabled="page <= 1 || listLoading"
           @click="loadRoot(page - 1)"
         >
-          Назад
+          {{ t("common.previous") }}
         </BaseButton>
-        <span>Страница {{ page }} из {{ totalPages }}</span>
+        <span>{{
+          t("common.pageOf", {
+            page: formatNumber(page),
+            total: formatNumber(totalPages),
+          })
+        }}</span>
         <BaseButton
           type="button"
           :disabled="page >= totalPages || listLoading"
           @click="loadRoot(page + 1)"
         >
-          Вперёд
+          {{ t("common.next") }}
         </BaseButton>
       </div>
     </div>
@@ -90,6 +108,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import { useI18n } from "vue-i18n";
 import BaseAlert from "../components/BaseAlert.vue";
 import BaseButton from "../components/BaseButton.vue";
 import BaseSkeleton from "../components/BaseSkeleton.vue";
@@ -99,7 +118,10 @@ import { api, apiPage, type Group, type GroupChild } from "../api";
 import { groupAPIPath } from "../group";
 import { treeNode, type GroupTreeNode as Node } from "../groupTree";
 import { useContextStore } from "../stores/context";
+import { errorMessage } from "../i18n/errors";
+import { formatNumber } from "../i18n/format";
 
+const { t } = useI18n();
 const route = useRoute();
 const context = useContextStore();
 const group = ref<Group | null>(null);
@@ -169,10 +191,7 @@ async function loadRoot(requestedPage = 1) {
   } catch (cause) {
     if (requestID !== latestRequest) return;
     roots.value = [];
-    error.value =
-      cause instanceof Error
-        ? cause.message
-        : "Не удалось загрузить подгруппы и проекты";
+    error.value = errorMessage(cause, "errors.loadChildren");
   } finally {
     if (requestID === latestRequest) listLoading.value = false;
   }
@@ -196,10 +215,7 @@ async function loadChildren(node: Node, requestedPage = 1) {
     node.loaded = true;
   } catch (cause) {
     if (requestID !== node.requestID) return;
-    node.error =
-      cause instanceof Error
-        ? cause.message
-        : "Не удалось загрузить содержимое";
+    node.error = errorMessage(cause, "errors.loadContent");
   } finally {
     if (requestID === node.requestID) node.loading = false;
   }
@@ -234,8 +250,7 @@ async function load() {
     await loadRoot(1);
   } catch (cause) {
     if (requestID !== groupRequest) return;
-    groupError.value =
-      cause instanceof Error ? cause.message : "Не удалось загрузить группу";
+    groupError.value = errorMessage(cause, "errors.loadGroup");
   } finally {
     if (requestID === groupRequest) loading.value = false;
   }

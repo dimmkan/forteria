@@ -1,6 +1,9 @@
 <template>
   <section v-if="project" class="project-page" aria-labelledby="project-title">
-    <AppBreadcrumbs :items="breadcrumbs" label="Навигация по проекту" />
+    <AppBreadcrumbs
+      :items="breadcrumbs"
+      :label="t('navigation.projectBreadcrumbs')"
+    />
     <div class="page-header project-header">
       <div class="project-identity">
         <span class="avatar project-avatar" aria-hidden="true">{{
@@ -14,6 +17,7 @@
               class="visibility-icon"
               :size="18"
               :aria-label="visibilityText"
+              :title="visibilityText"
             />
           </div>
           <p v-if="project.description" class="page-subtitle">
@@ -24,15 +28,15 @@
             <button
               type="button"
               class="resource-id-copy"
-              :aria-label="`Скопировать Project ID ${project.id}`"
+              :aria-label="t('common.copyProjectId', { id: project.id })"
               @click="copyID"
             >
               <AppIcon :name="copied ? 'check' : 'copy'" :size="14" />
-              Project ID: {{ project.id }}
+              {{ t("common.projectId") }}: {{ project.id }}
             </button>
           </div>
           <span v-if="copied" class="copy-status" role="status">
-            Project ID скопирован.
+            {{ t("common.projectIdCopied") }}
           </span>
         </div>
       </div>
@@ -41,21 +45,25 @@
         :url="project.http_url_to_repo"
       />
     </div>
-    <BaseAlert v-if="project.repository_state === 'creating'" variant="info"
-      >Repository creation выполняется.</BaseAlert
-    >
+    <BaseAlert v-if="project.repository_state === 'creating'" variant="info">
+      {{ t("repository.creating") }}
+    </BaseAlert>
     <BaseAlert
       v-else-if="project.repository_state === 'failed'"
       variant="danger"
-      >Repository creation завершилось ошибкой{{
-        project.last_error_code ? `: ${project.last_error_code}` : ""
-      }}.</BaseAlert
     >
+      {{
+        t("repository.createFailed", {
+          code: project.last_error_code ? `: ${project.last_error_code}` : "",
+        })
+      }}
+    </BaseAlert>
     <BaseAlert
       v-else-if="project.repository_state === 'deleting'"
       variant="warning"
-      >Repository deletion выполняется или ожидает recovery.</BaseAlert
     >
+      {{ t("repository.deleting") }}
+    </BaseAlert>
     <div v-if="showRepositoryToolbar" class="repository-toolbar">
       <RefSelector
         :project-path="project.path_with_namespace"
@@ -69,16 +77,16 @@
         :loading="store.refsLoading"
         :error="store.refsError"
       />
-      <span v-if="parsed.action === 'commits'" class="text-secondary"
-        >Commits for {{ resolved.ref }}</span
-      >
+      <span v-if="parsed.action === 'commits'" class="text-secondary">
+        {{ t("repository.commitsFor", { ref: resolved.ref }) }}
+      </span>
     </div>
-    <BaseAlert v-if="parsed.action === 'unknown'" variant="danger"
-      >Страница проекта не найдена.</BaseAlert
-    >
-    <BaseAlert v-else-if="store.refsError && needsRefs" variant="danger">{{
-      store.refsError
-    }}</BaseAlert>
+    <BaseAlert v-if="parsed.action === 'unknown'" variant="danger">
+      {{ t("common.notFound") }}
+    </BaseAlert>
+    <BaseAlert v-else-if="store.refsError && needsRefs" variant="danger">
+      {{ store.refsError }}
+    </BaseAlert>
     <BaseSkeleton v-else-if="needsRefs && refsLoadedFor !== project.id" />
     <template
       v-else-if="
@@ -86,13 +94,9 @@
       "
     >
       <RepositoryBrowser
-        v-if="
-          parsed.action === 'overview' ||
-          parsed.action === 'tree' ||
-          parsed.action === 'blob'
-        "
+        v-if="['overview', 'tree', 'blob'].includes(parsed.action)"
         :project="project"
-        :action="parsed.action"
+        :action="browserAction"
         :ref-name="resolved.ref"
         :ref-type="resolved.type"
         :path="resolved.path"
@@ -118,21 +122,24 @@
   <BaseSkeleton v-else-if="store.loading" />
   <section v-else class="narrow-page" aria-labelledby="project-error-title">
     <BaseAlert variant="danger">{{
-      store.error || "Проект не найден"
+      store.error || t("errors.projectNotFound")
     }}</BaseAlert>
-    <h1 id="project-error-title" class="sr-only">Project unavailable</h1>
-    <RouterLink v-if="auth.authenticated" to="/projects"
-      >К списку проектов</RouterLink
-    >
-    <RouterLink v-else :to="{ name: 'login', query: { next: route.fullPath } }"
-      >Войти для доступа</RouterLink
-    >
+    <h1 id="project-error-title" class="sr-only">
+      {{ t("common.projectUnavailable") }}
+    </h1>
+    <RouterLink v-if="auth.authenticated" to="/projects">
+      {{ t("common.projectListLink") }}
+    </RouterLink>
+    <RouterLink v-else :to="{ name: 'login', query: { next: route.fullPath } }">
+      {{ t("auth.signInForAccess") }}
+    </RouterLink>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
+import { useI18n } from "vue-i18n";
 import BaseAlert from "../components/BaseAlert.vue";
 import AppBreadcrumbs, {
   type BreadcrumbItem,
@@ -157,6 +164,7 @@ import { useContextStore } from "../stores/context";
 import { visibilityLabel } from "../group";
 import { ancestorBreadcrumbs } from "../breadcrumbs";
 
+const { t } = useI18n();
 const route = useRoute();
 const store = useProjectStore();
 const context = useContextStore();
@@ -175,6 +183,11 @@ const showRepositoryToolbar = computed(
     needsRefs.value &&
     project.value?.repository_state === "ready" &&
     parsed.value.action !== "unknown",
+);
+const browserAction = computed<"overview" | "tree" | "blob">(() =>
+  ["overview", "tree", "blob"].includes(parsed.value.action)
+    ? (parsed.value.action as "overview" | "tree" | "blob")
+    : "overview",
 );
 const toolbarAction = computed<"tree" | "blob" | "commits">(() => {
   if (parsed.value.action === "blob" || parsed.value.action === "commits") {
@@ -233,9 +246,11 @@ const breadcrumbs = computed<BreadcrumbItem[]>(() => {
   } else {
     items.push({ text: project.value.name });
   }
-  if (action === "settings") items.push({ text: "Настройки" });
+  if (action === "settings") items.push({ text: t("common.settings") });
   if (action === "commits" || action === "commit")
-    items.push({ text: action === "commit" ? "Коммит" : "Коммиты" });
+    items.push({
+      text: t(action === "commit" ? "common.commit" : "common.commits"),
+    });
   return items;
 });
 

@@ -1,9 +1,9 @@
 <template>
-  <section aria-label="Repository contents">
+  <section :aria-label="t('repository.contents')">
     <nav
       v-if="path"
       class="breadcrumbs repository-breadcrumbs"
-      aria-label="Repository path"
+      :aria-label="t('navigation.repositoryPath')"
     >
       <RouterLink
         :to="
@@ -15,15 +15,17 @@
             refType,
           )
         "
-        >{{ project.path }}</RouterLink
       >
+        {{ project.path }}
+      </RouterLink>
       <template v-for="(part, index) in pathParts" :key="`${index}-${part}`">
         <span aria-hidden="true">/</span>
         <RouterLink
           v-if="index < pathParts.length - 1 || action === 'tree'"
           :to="directoryLink(index)"
-          >{{ part }}</RouterLink
         >
+          {{ part }}
+        </RouterLink>
         <span v-else>{{ part }}</span>
       </template>
     </nav>
@@ -35,15 +37,10 @@
         class="empty-state repository-empty"
         aria-labelledby="empty-repository-title"
       >
-        <h2 id="empty-repository-title">
-          The repository for this project is empty
-        </h2>
-        <p>
-          Создайте первый commit через Git HTTP или clone существующий локальный
-          repository.
-        </p>
+        <h2 id="empty-repository-title">{{ t("repository.emptyTitle") }}</h2>
+        <p>{{ t("repository.emptyHelp") }}</p>
         <div class="empty-instructions">
-          <h3>Command line instructions</h3>
+          <h3>{{ t("repository.cli") }}</h3>
           <pre><code>git clone {{ project.http_url_to_repo }}
 cd {{ project.path }}
 git switch -c main
@@ -57,25 +54,31 @@ git push -u origin main</code></pre>
         <div class="blob-header">
           <div>
             <strong>{{ pathParts.at(-1) }}</strong>
-            <span class="text-secondary">
-              · {{ formatSize(preview?.size ?? 0) }}</span
+            <span class="text-secondary"
+              >· {{ formatFileSize(preview?.size ?? 0) }}</span
             >
           </div>
-          <a class="f-button f-button--default" :href="rawURL" download
-            >Download raw</a
-          >
+          <a class="f-button f-button--default" :href="rawURL" download>
+            {{ t("repository.downloadRaw") }}
+          </a>
         </div>
         <div v-if="preview?.large" class="empty-state empty-state--compact">
-          Preview ограничен 1 MiB. Файл имеет размер
-          {{ formatSize(preview.size) }}; используйте raw download.
+          {{
+            t("repository.largePreview", { size: formatFileSize(preview.size) })
+          }}
         </div>
         <div
           v-else-if="preview?.binary"
           class="empty-state empty-state--compact"
         >
-          Binary file не отображается как text. Используйте raw download.
+          {{ t("repository.binaryPreview") }}
         </div>
-        <div v-else class="blob-code" role="table" aria-label="File contents">
+        <div
+          v-else
+          class="blob-code"
+          role="table"
+          :aria-label="t('repository.fileContents')"
+        >
           <div
             v-for="(line, index) in previewLines"
             :key="index"
@@ -102,31 +105,40 @@ git push -u origin main</code></pre>
             }}</span>
             <span>{{ entry.name }}</span>
             <span class="tree-type">{{
-              entry.type === "tree" ? "Directory" : "File"
+              t(
+                entry.type === "tree"
+                  ? "repository.directory"
+                  : "repository.file",
+              )
             }}</span>
           </RouterLink>
         </div>
         <div v-else class="empty-state empty-state--compact">
-          В этой директории нет entries.
+          {{ t("repository.emptyDirectory") }}
         </div>
         <div v-if="nextPageToken" class="load-more">
           <BaseButton
             type="button"
             :loading="loadingMore"
             @click="loadTree(true)"
-            >Показать ещё</BaseButton
           >
+            {{ t("common.showMore") }}
+          </BaseButton>
         </div>
-        <section v-if="lastCommit" class="last-commit" aria-label="Last commit">
-          <span>Last commit:</span>
+        <section
+          v-if="lastCommit"
+          class="last-commit"
+          :aria-label="t('repository.lastCommit')"
+        >
+          <span>{{ t("repository.lastCommit") }}</span>
           <RouterLink :to="commitLink(lastCommit.id)">{{
             lastCommit.title
           }}</RouterLink>
           <code>{{ lastCommit.short_id }}</code>
-          <span class="text-secondary"
-            >{{ lastCommit.author_name }} ·
-            {{ formatDate(lastCommit.authored_date) }}</span
-          >
+          <span class="text-secondary">
+            {{ lastCommit.author_name }} ·
+            {{ formatDate(lastCommit.authored_date) }}
+          </span>
         </section>
         <section
           v-if="readme"
@@ -134,8 +146,8 @@ git push -u origin main</code></pre>
           aria-labelledby="readme-title"
         >
           <h2 id="readme-title">{{ readme.name }}</h2>
-          <BaseAlert v-if="readmeError" variant="warning">{{
-            readmeError
+          <BaseAlert v-if="readmeErrorKey" variant="warning">{{
+            t(readmeErrorKey)
           }}</BaseAlert>
           <MarkdownView
             v-else-if="readmeContent && isMarkdown(readme.name)"
@@ -157,6 +169,7 @@ git push -u origin main</code></pre>
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
+import { useI18n } from "vue-i18n";
 import {
   api,
   apiPage,
@@ -175,6 +188,8 @@ import {
   repositoryFileURL,
   repositoryPath,
 } from "../repository";
+import { errorMessage } from "../i18n/errors";
+import { formatFileSize } from "../i18n/format";
 
 const props = defineProps<{
   project: Project;
@@ -185,11 +200,12 @@ const props = defineProps<{
   hasRefs: boolean;
 }>();
 
+const { t } = useI18n();
 const entries = ref<TreeEntry[]>([]);
 const preview = ref<BlobPreview | null>(null);
 const readme = ref<TreeEntry | null>(null);
 const readmeContent = ref("");
-const readmeError = ref("");
+const readmeErrorKey = ref("");
 const lastCommit = ref<Commit | null>(null);
 const loading = ref(true);
 const loadingMore = ref(false);
@@ -221,7 +237,7 @@ async function load() {
   preview.value = null;
   readme.value = null;
   readmeContent.value = "";
-  readmeError.value = "";
+  readmeErrorKey.value = "";
   lastCommit.value = null;
   nextPageToken.value = "";
   if (emptyRepository.value) {
@@ -245,10 +261,7 @@ async function load() {
       }
     }
   } catch (cause) {
-    error.value =
-      cause instanceof Error
-        ? cause.message
-        : "Не удалось загрузить repository";
+    error.value = errorMessage(cause, "errors.loadRepository");
   } finally {
     loading.value = false;
   }
@@ -292,14 +305,12 @@ async function loadREADME() {
       ),
     );
     if (data.large || data.binary) {
-      readmeError.value =
-        "README preview недоступен для binary или файлов больше 1 MiB.";
+      readmeErrorKey.value = "repository.readmeUnavailable";
       return;
     }
     readmeContent.value = data.content;
   } catch {
-    readmeError.value =
-      "README найден, но его содержимое не удалось загрузить.";
+    readmeErrorKey.value = "repository.readmeFailed";
   }
 }
 
@@ -337,12 +348,6 @@ function commitLink(sha: string) {
 
 function isMarkdown(name: string) {
   return /\.(md|markdown)$/i.test(name);
-}
-
-function formatSize(size: number) {
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KiB`;
-  return `${(size / (1024 * 1024)).toFixed(1)} MiB`;
 }
 
 watch(

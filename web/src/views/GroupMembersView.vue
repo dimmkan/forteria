@@ -3,10 +3,8 @@
     <GroupTabs :group="group" />
     <div class="page-header page-header--section">
       <div>
-        <h2 id="members-title">Участники</h2>
-        <p class="page-subtitle">
-          Прямые участники группы. Роли предков учитываются при доступе.
-        </p>
+        <h2 id="members-title">{{ t("common.members") }}</h2>
+        <p class="page-subtitle">{{ t("members.subtitle") }}</p>
       </div>
     </div>
     <BaseAlert v-if="error" variant="danger">{{ error }}</BaseAlert>
@@ -15,27 +13,29 @@
       <BaseInput
         id="member-username"
         v-model="username"
-        label="Username существующего пользователя"
+        :label="t('members.existingUsername')"
         placeholder="username"
       />
       <div class="f-field">
-        <label class="f-label" for="member-role">Роль</label>
+        <label class="f-label" for="member-role">{{ t("members.role") }}</label>
         <select id="member-role" v-model.number="role" class="f-input">
           <option v-for="item in roles" :key="item.value" :value="item.value">
             {{ item.label }}
           </option>
         </select>
       </div>
-      <BaseButton variant="confirm" :loading="saving">Добавить</BaseButton>
+      <BaseButton variant="confirm" :loading="saving">{{
+        t("members.add")
+      }}</BaseButton>
     </form>
     <BaseSkeleton v-if="loading" />
     <div v-else class="table-responsive">
       <table class="data-table">
         <thead>
           <tr>
-            <th>Пользователь</th>
-            <th>Роль</th>
-            <th v-if="canAdmin">Действия</th>
+            <th>{{ t("members.user") }}</th>
+            <th>{{ t("members.role") }}</th>
+            <th v-if="canAdmin">{{ t("members.actions") }}</th>
           </tr>
         </thead>
         <tbody>
@@ -49,7 +49,9 @@
               <select
                 v-if="canAdmin"
                 class="f-input role-select"
-                :aria-label="`Роль ${member.username}`"
+                :aria-label="
+                  t('members.roleFor', { username: member.username })
+                "
                 :value="member.access_level"
                 @change="update(member, $event)"
               >
@@ -69,7 +71,7 @@
                 variant="danger"
                 @click="remove(member)"
               >
-                Удалить
+                {{ t("common.delete") }}
               </BaseButton>
             </td>
           </tr>
@@ -84,6 +86,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import { useI18n } from "vue-i18n";
 import BaseAlert from "../components/BaseAlert.vue";
 import BaseButton from "../components/BaseButton.vue";
 import BaseInput from "../components/BaseInput.vue";
@@ -92,14 +95,16 @@ import GroupTabs from "../components/GroupTabs.vue";
 import { api, jsonBody, type Group, type Member } from "../api";
 import { groupAPIPath } from "../group";
 import { useContextStore } from "../stores/context";
+import { errorMessage } from "../i18n/errors";
 
-const roles = [
-  { value: 10, label: "Guest" },
-  { value: 20, label: "Reporter" },
-  { value: 30, label: "Developer" },
-  { value: 40, label: "Maintainer" },
-  { value: 50, label: "Owner" },
-];
+const { t } = useI18n();
+const roles = computed(() => [
+  { value: 10, label: t("members.guest") },
+  { value: 20, label: t("members.reporter") },
+  { value: 30, label: t("members.developer") },
+  { value: 40, label: t("members.maintainer") },
+  { value: 50, label: t("members.owner") },
+]);
 const route = useRoute();
 const context = useContextStore();
 const group = ref<Group | null>(null);
@@ -117,7 +122,9 @@ const identifier = computed(() =>
 );
 
 function roleName(value: number) {
-  return roles.find((item) => item.value === value)?.label || String(value);
+  return (
+    roles.value.find((item) => item.value === value)?.label || String(value)
+  );
 }
 
 async function load() {
@@ -136,26 +143,22 @@ async function load() {
   } catch (cause) {
     if (currentRequest !== requestID) return;
     group.value = null;
-    error.value =
-      cause instanceof Error
-        ? cause.message
-        : "Не удалось загрузить участников";
+    error.value = errorMessage(cause, "errors.loadMembers");
   } finally {
     if (currentRequest === requestID) loading.value = false;
   }
 }
 
-async function run(action: () => Promise<void>, message: string) {
+async function run(action: () => Promise<void>, messageKey: string) {
   error.value = "";
   success.value = "";
   saving.value = true;
   try {
     await action();
-    success.value = message;
+    success.value = t(messageKey);
     await load();
   } catch (cause) {
-    error.value =
-      cause instanceof Error ? cause.message : "Операция не выполнена";
+    error.value = errorMessage(cause, "errors.operation");
   } finally {
     saving.value = false;
   }
@@ -170,7 +173,7 @@ async function add() {
       ...jsonBody({ username: username.value, access_level: role.value }),
     });
     username.value = "";
-  }, "Участник добавлен");
+  }, "members.added");
 }
 
 async function update(member: Member, event: Event) {
@@ -182,7 +185,7 @@ async function update(member: Member, event: Event) {
       method: "PUT",
       ...jsonBody({ access_level: accessLevel }),
     });
-  }, "Роль обновлена");
+  }, "members.updated");
 }
 
 async function remove(member: Member) {
@@ -192,7 +195,7 @@ async function remove(member: Member) {
     await api<void>(`/api/v4/groups/${groupID}/members/${member.user_id}`, {
       method: "DELETE",
     });
-  }, "Участник удалён");
+  }, "members.removed");
 }
 
 watch(identifier, load, { immediate: true });

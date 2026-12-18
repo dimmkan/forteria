@@ -1,29 +1,35 @@
 <template>
   <section class="narrow-page" aria-labelledby="create-project-title">
     <AppBreadcrumbs :items="breadcrumbs" />
-    <h1 id="create-project-title">Новый проект</h1>
-    <p class="page-subtitle">
-      Создайте пустой репозиторий через Gitaly в доступном пространстве имён.
-    </p>
+    <h1 id="create-project-title">{{ t("common.newProject") }}</h1>
+    <p class="page-subtitle">{{ t("projects.createSubtitle") }}</p>
     <BaseAlert v-if="error" variant="danger">{{ error }}</BaseAlert>
-    <BaseAlert v-if="project" variant="success" title="Проект создан">
+    <BaseAlert v-if="project" variant="success" :title="t('projects.created')">
       <p>
         <strong>{{ project.name }}</strong> · {{ project.path_with_namespace }}
       </p>
-      <p>Состояние репозитория: {{ project.repository_state }}.</p>
+      <p>
+        {{
+          t("common.repositoryState", {
+            state: repositoryStateLabel(project.repository_state),
+          })
+        }}
+      </p>
       <div class="form-actions">
         <RouterLink class="f-button f-button--default" :to="project.web_url">
-          Открыть проект
+          {{ t("projects.open") }}
         </RouterLink>
         <RouterLink
           v-if="selectedNamespace?.kind === 'group'"
           class="f-button f-button--confirm"
           :to="groupRoot(selectedNamespace.full_path)"
         >
-          Вернуться в группу
+          {{ t("projects.backToGroup") }}
         </RouterLink>
       </div>
-      <label class="f-label" for="clone-url">URL для Git HTTP</label>
+      <label class="f-label" for="clone-url">{{
+        t("projects.cloneUrl")
+      }}</label>
       <input
         id="clone-url"
         class="f-input"
@@ -38,7 +44,9 @@
       @submit.prevent="submit"
     >
       <div class="f-field">
-        <label class="f-label" for="namespace">Пространство имён</label>
+        <label class="f-label" for="namespace">{{
+          t("projects.namespace")
+        }}</label>
         <select
           id="namespace"
           v-model.number="namespaceID"
@@ -51,51 +59,54 @@
             :key="namespace.id"
             :value="namespace.id"
           >
-            {{ namespace.full_path }} ({{ namespace.kind }})
+            {{ namespace.full_path }} ({{ namespaceKindLabel(namespace.kind) }})
           </option>
         </select>
         <span v-if="requestedGroup" class="form-help">
-          Группа выбрана автоматически: {{ requestedGroup }}.
+          {{ t("projects.selectedGroup", { group: requestedGroup }) }}
         </span>
       </div>
       <BaseInput
         id="project-name"
         v-model="name"
-        label="Название проекта"
+        :label="t('projects.name')"
         placeholder="Demo"
       />
       <BaseInput
         id="project-path"
         v-model="path"
-        label="Путь проекта"
+        :label="t('projects.path')"
         placeholder="demo"
       />
       <div class="f-field">
-        <label class="f-label" for="project-visibility">Видимость</label>
+        <label class="f-label" for="project-visibility">{{
+          t("common.visibility")
+        }}</label>
         <select id="project-visibility" v-model="visibility" class="f-input">
-          <option value="private">Приватная</option>
-          <option value="internal">Внутренняя</option>
-          <option value="public">Общедоступная</option>
+          <option value="private">{{ t("common.private") }}</option>
+          <option value="internal">{{ t("common.internal") }}</option>
+          <option value="public">{{ t("common.public") }}</option>
         </select>
       </div>
       <div class="form-actions">
         <BaseButton variant="confirm" :loading="loading">
-          Создать проект
+          {{ t("common.createProject") }}
         </BaseButton>
         <RouterLink class="f-button f-button--default" :to="cancelDestination">
-          Отмена
+          {{ t("common.cancel") }}
         </RouterLink>
       </div>
     </form>
-    <BaseButton v-else type="button" @click="reset"
-      >Создать ещё один</BaseButton
-    >
+    <BaseButton v-else type="button" @click="reset">{{
+      t("common.createAnother")
+    }}</BaseButton>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
+import { useI18n } from "vue-i18n";
 import AppBreadcrumbs, {
   type BreadcrumbItem,
 } from "../components/AppBreadcrumbs.vue";
@@ -105,7 +116,9 @@ import BaseInput from "../components/BaseInput.vue";
 import { api, jsonBody, type Namespace, type Project } from "../api";
 import { ancestorBreadcrumbs } from "../breadcrumbs";
 import { groupRoot } from "../group";
+import { errorMessage } from "../i18n/errors";
 
+const { t } = useI18n();
 const route = useRoute();
 const namespaces = ref<Namespace[]>([]);
 const namespaceID = ref(0);
@@ -125,10 +138,18 @@ const cancelDestination = computed(() =>
     ? groupRoot(selectedNamespace.value.full_path)
     : "/projects",
 );
+function repositoryStateLabel(state: Project["repository_state"]) {
+  return t(`repositoryStates.${state}`);
+}
+
+function namespaceKindLabel(kind: string) {
+  return t(kind === "group" ? "common.group" : "common.personal");
+}
+
 const breadcrumbs = computed<BreadcrumbItem[]>(() => {
   const selected = selectedNamespace.value;
   return [
-    { text: "Проекты", to: "/projects" },
+    { text: t("common.projects"), to: "/projects" },
     ...(selected?.kind === "group"
       ? [
           ...ancestorBreadcrumbs(
@@ -140,7 +161,7 @@ const breadcrumbs = computed<BreadcrumbItem[]>(() => {
           { text: selected.name },
         ]
       : []),
-    { text: "Новый проект" },
+    { text: t("common.newProject") },
   ];
 });
 
@@ -176,8 +197,7 @@ async function submit() {
       }),
     });
   } catch (cause) {
-    error.value =
-      cause instanceof Error ? cause.message : "Не удалось создать проект";
+    error.value = errorMessage(cause, "errors.createProject");
   } finally {
     loading.value = false;
   }

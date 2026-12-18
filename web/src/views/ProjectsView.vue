@@ -2,28 +2,29 @@
   <section aria-labelledby="projects-title">
     <div class="page-header">
       <div>
-        <h1 id="projects-title">Проекты</h1>
-        <p class="page-subtitle">
-          Доступные вам repositories и публичные проекты.
-        </p>
+        <h1 id="projects-title">{{ t("common.projects") }}</h1>
+        <p class="page-subtitle">{{ t("projects.subtitle") }}</p>
       </div>
       <RouterLink
         v-if="auth.authenticated"
         class="f-button f-button--confirm"
         to="/projects/new"
-        >Новый проект</RouterLink
       >
+        {{ t("common.newProject") }}
+      </RouterLink>
     </div>
     <form class="project-search" role="search" @submit.prevent="search">
-      <label class="sr-only" for="project-search">Поиск проектов</label>
+      <label class="sr-only" for="project-search">{{
+        t("projects.searchLabel")
+      }}</label>
       <input
         id="project-search"
         v-model="searchInput"
         class="f-input"
         type="search"
-        placeholder="Поиск по названию, path и описанию"
+        :placeholder="t('projects.searchPlaceholder')"
       />
-      <BaseButton variant="confirm">Найти</BaseButton>
+      <BaseButton variant="confirm">{{ t("common.search") }}</BaseButton>
     </form>
     <BaseAlert v-if="error" variant="danger">{{ error }}</BaseAlert>
     <BaseSkeleton v-if="loading" />
@@ -41,51 +42,59 @@
           <span class="content-row__main">
             <strong>{{ project.name }}</strong>
             <span>{{ project.path_with_namespace }}</span>
-            <span v-if="project.description" class="project-description">{{
-              project.description
-            }}</span>
+            <span v-if="project.description" class="project-description">
+              {{ project.description }}
+            </span>
           </span>
-          <span class="badge">{{ project.visibility }}</span>
+          <span class="badge">{{ t(`common.${project.visibility}`) }}</span>
           <span
             v-if="project.repository_state !== 'ready'"
             class="badge badge--warning"
           >
-            {{ project.repository_state }}
+            {{ repositoryStateLabel(project.repository_state) }}
           </span>
         </RouterLink>
       </div>
       <div v-else class="empty-state">
         <h2>
-          {{ activeSearch ? "Проекты не найдены" : "Нет доступных проектов" }}
+          {{ t(activeSearch ? "projects.emptySearch" : "projects.empty") }}
         </h2>
-        <p v-if="activeSearch">
-          Измените поисковый запрос или очистите фильтр.
-        </p>
+        <p v-if="activeSearch">{{ t("projects.emptySearchHelp") }}</p>
         <p v-else-if="!auth.authenticated">
-          Войдите, чтобы увидеть internal и доступные private проекты.
+          {{ t("projects.anonymousEmptyHelp") }}
         </p>
-        <RouterLink v-if="auth.authenticated" to="/projects/new"
-          >Создать проект</RouterLink
-        >
+        <RouterLink v-if="auth.authenticated" to="/projects/new">
+          {{ t("common.createProject") }}
+        </RouterLink>
       </div>
       <nav
         v-if="totalPages > 1"
         class="pagination"
-        aria-label="Страницы проектов"
+        :aria-label="t('projects.pagination')"
       >
         <BaseButton
           type="button"
           :disabled="page <= 1"
           @click="goToPage(page - 1)"
-          >Назад</BaseButton
         >
-        <span>Страница {{ page }} из {{ totalPages }} · {{ total }}</span>
+          {{ t("common.previous") }}
+        </BaseButton>
+        <span>
+          {{
+            t("common.pageOfTotal", {
+              page: formatNumber(page),
+              pages: formatNumber(totalPages),
+              total: formatNumber(total),
+            })
+          }}
+        </span>
         <BaseButton
           type="button"
           :disabled="page >= totalPages"
           @click="goToPage(page + 1)"
-          >Вперёд</BaseButton
         >
+          {{ t("common.next") }}
+        </BaseButton>
       </nav>
     </template>
   </section>
@@ -94,13 +103,17 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
 import { apiPage, type Project } from "../api";
 import BaseAlert from "../components/BaseAlert.vue";
 import BaseButton from "../components/BaseButton.vue";
 import BaseSkeleton from "../components/BaseSkeleton.vue";
 import { projectRoot } from "../repository";
 import { useAuthStore } from "../stores/auth";
+import { errorMessage } from "../i18n/errors";
+import { formatNumber } from "../i18n/format";
 
+const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
@@ -134,8 +147,7 @@ async function load() {
     page.value = requestedPage;
   } catch (cause) {
     if (sequence !== loadSequence) return;
-    error.value =
-      cause instanceof Error ? cause.message : "Не удалось загрузить проекты";
+    error.value = errorMessage(cause, "errors.loadProjects");
   } finally {
     if (sequence === loadSequence) loading.value = false;
   }
@@ -154,6 +166,10 @@ function goToPage(target: number) {
       page: target,
     },
   });
+}
+
+function repositoryStateLabel(state: Project["repository_state"]) {
+  return t(`repositoryStates.${state}`);
 }
 
 function initials(name: string) {

@@ -1,3 +1,5 @@
+import { i18n } from "./i18n";
+
 export function encodeWebPath(value: string): string {
   return value.split("/").map(encodeURIComponent).join("/");
 }
@@ -27,10 +29,10 @@ export function resourceInitials(name: string): string {
 export function visibilityLabel(visibility: string): string {
   switch (visibility) {
     case "public":
-      return "Общедоступный";
+      return i18n.global.t("common.publicItem");
     case "internal":
-      return "Внутренний";
+      return i18n.global.t("common.internalItem");
     default:
-      return "Приватный";
+      return i18n.global.t("common.privateItem");
   }
 }

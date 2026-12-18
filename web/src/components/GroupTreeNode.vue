@@ -8,7 +8,11 @@
         v-if="node.kind === 'group' && node.has_children"
         type="button"
         class="icon-button tree-expand-button"
-        :aria-label="`${node.expanded ? 'Скрыть' : 'Показать'} содержимое ${node.name}`"
+        :aria-label="
+          t(node.expanded ? 'groups.hideChildren' : 'groups.showChildren', {
+            name: node.name,
+          })
+        "
         :aria-expanded="node.expanded"
         :aria-controls="`group-children-${node.id}`"
         :disabled="node.loading"
@@ -36,23 +40,38 @@
         v-if="node.kind === 'group'"
         class="group-tree-counts text-secondary"
       >
-        {{ node.subgroup_count }} подгрупп · {{ node.project_count }} проектов
+        {{
+          t(
+            "groups.subgroupCount",
+            { count: formatNumber(node.subgroup_count) },
+            node.subgroup_count,
+          )
+        }}
+        ·
+        {{
+          t(
+            "groups.projectCount",
+            { count: formatNumber(node.project_count) },
+            node.project_count,
+          )
+        }}
       </span>
       <span v-else class="group-tree-updated text-secondary">
-        Обновлён {{ formattedDate }}
+        {{ t("common.updated", { date: formattedDate }) }}
       </span>
       <AppIcon
         :name="visibilityIcon"
         class="visibility-icon"
         :aria-label="visibilityText"
+        :title="visibilityText"
       />
     </div>
     <div v-if="node.expanded" class="group-tree-children-area">
       <BaseAlert v-if="node.error" variant="danger">
         {{ node.error }}
-        <BaseButton type="button" @click="$emit('retry', node)">
-          Повторить
-        </BaseButton>
+        <BaseButton type="button" @click="$emit('retry', node)">{{
+          t("common.retry")
+        }}</BaseButton>
       </BaseAlert>
       <ul
         v-if="node.children.length"
@@ -72,7 +91,7 @@
         v-else-if="!node.loading && !node.error"
         class="empty-state empty-state--compact"
       >
-        Нет доступных подгрупп и проектов.
+        {{ t("groups.emptyChildren") }}
       </div>
       <div v-if="node.total > 20" class="pagination tree-pagination">
         <BaseButton
@@ -80,17 +99,20 @@
           :disabled="node.page <= 1 || node.loading"
           @click="$emit('page', node, node.page - 1)"
         >
-          Назад
+          {{ t("common.previous") }}
         </BaseButton>
-        <span
-          >Страница {{ node.page }} из {{ Math.ceil(node.total / 20) }}</span
-        >
+        <span>{{
+          t("common.pageOf", {
+            page: formatNumber(node.page),
+            total: formatNumber(Math.ceil(node.total / 20)),
+          })
+        }}</span>
         <BaseButton
           type="button"
           :disabled="node.page >= Math.ceil(node.total / 20) || node.loading"
           @click="$emit('page', node, node.page + 1)"
         >
-          Вперёд
+          {{ t("common.next") }}
         </BaseButton>
       </div>
     </div>
@@ -100,9 +122,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
+import { useI18n } from "vue-i18n";
 import type { GroupTreeNode as Node } from "../groupTree";
 import { resourceInitials, visibilityLabel } from "../group";
 import { formatDate } from "../repository";
+import { formatNumber } from "../i18n/format";
 import AppIcon from "./AppIcon.vue";
 import BaseAlert from "./BaseAlert.vue";
 import BaseButton from "./BaseButton.vue";
@@ -114,6 +138,7 @@ defineEmits<{
   retry: [node: Node];
   page: [node: Node, page: number];
 }>();
+const { t } = useI18n();
 const initials = computed(() => resourceInitials(props.node.name));
 const visibilityIcon = computed(() =>
   props.node.visibility === "public"

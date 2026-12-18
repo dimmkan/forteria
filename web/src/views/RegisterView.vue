@@ -1,18 +1,19 @@
 <template>
   <section class="auth-page" aria-labelledby="register-title">
     <div class="auth-panel auth-panel--wide">
-      <h1 id="register-title">Регистрация</h1>
-      <p class="auth-subtitle">Создайте аккаунт и персональный namespace.</p>
+      <LanguageSwitcher compact />
+      <h1 id="register-title">{{ t("auth.register") }}</h1>
+      <p class="auth-subtitle">{{ t("auth.registerSubtitle") }}</p>
       <BaseAlert v-if="disabled" variant="info">
-        Регистрация новых пользователей отключена администратором.
+        {{ t("auth.registerDisabled") }}
       </BaseAlert>
       <BaseAlert v-if="error" variant="danger">{{ error }}</BaseAlert>
       <form v-if="!disabled" class="form-stack" @submit.prevent="submit">
         <BaseInput
           id="name"
           v-model="form.name"
-          label="Отображаемое имя"
-          placeholder="Иван Петров"
+          :label="t('auth.displayName')"
+          :placeholder="t('auth.namePlaceholder')"
         />
         <BaseInput
           id="username"
@@ -27,7 +28,9 @@
           placeholder="ivan@example.com"
         />
         <div class="f-field">
-          <label class="f-label" for="new-password">Пароль</label>
+          <label class="f-label" for="new-password">{{
+            t("auth.password")
+          }}</label>
           <input
             id="new-password"
             v-model="form.password"
@@ -37,14 +40,14 @@
             minlength="8"
             required
           />
-          <span class="form-help">От 8 до 128 байт.</span>
+          <span class="form-help">{{ t("auth.passwordHelp") }}</span>
         </div>
         <BaseButton variant="confirm" :loading="loading">
-          Создать аккаунт
+          {{ t("auth.registerAction") }}
         </BaseButton>
       </form>
       <p class="auth-footer">
-        <RouterLink to="/login">Вернуться ко входу</RouterLink>
+        <RouterLink to="/login">{{ t("auth.backToLogin") }}</RouterLink>
       </p>
     </div>
   </section>
@@ -53,12 +56,16 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
 import BaseAlert from "../components/BaseAlert.vue";
 import BaseButton from "../components/BaseButton.vue";
 import BaseInput from "../components/BaseInput.vue";
+import LanguageSwitcher from "../components/LanguageSwitcher.vue";
 import { api } from "../api";
 import { useAuthStore } from "../stores/auth";
+import { errorMessage } from "../i18n/errors";
 
+const { t } = useI18n();
 const auth = useAuthStore();
 const router = useRouter();
 const form = reactive({ name: "", username: "", email: "", password: "" });
@@ -78,8 +85,7 @@ async function submit() {
     const next = await auth.register(form);
     await router.push(next);
   } catch (cause) {
-    error.value =
-      cause instanceof Error ? cause.message : "Не удалось создать аккаунт";
+    error.value = errorMessage(cause, "errors.register");
   } finally {
     loading.value = false;
   }

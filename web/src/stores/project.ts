@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { api, apiPage, type Branch, type Project, type Tag } from "../api";
 import { projectAPIPath } from "../repository";
+import { errorMessage } from "../i18n/errors";
 
 export const useProjectStore = defineStore("project", {
   state: () => ({
@@ -30,10 +31,7 @@ export const useProjectStore = defineStore("project", {
         if (requestID === this.requestID) this.current = project;
       } catch (cause) {
         if (requestID === this.requestID) {
-          this.error =
-            cause instanceof Error
-              ? cause.message
-              : "Не удалось загрузить проект";
+          this.error = errorMessage(cause, "errors.loadProject");
         }
         throw cause;
       } finally {
@@ -60,10 +58,7 @@ export const useProjectStore = defineStore("project", {
         }
       } catch (cause) {
         if (requestID === this.refsRequestID) {
-          this.refsError =
-            cause instanceof Error
-              ? cause.message
-              : "Не удалось загрузить refs";
+          this.refsError = errorMessage(cause, "errors.loadRefs");
         }
         throw cause;
       } finally {

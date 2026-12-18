@@ -3,38 +3,41 @@
     v-if="(project.access_level ?? 0) >= 40"
     aria-labelledby="project-settings-title"
   >
-    <h2 id="project-settings-title">General settings</h2>
+    <h2 id="project-settings-title">{{ t("common.generalSettings") }}</h2>
     <BaseAlert v-if="project.repository_state === 'deleting'" variant="warning">
-      Repository deletion выполняется или ожидает recovery. Изменения временно
-      недоступны.
+      {{ t("repository.deletingSettings") }}
     </BaseAlert>
     <BaseAlert
       v-else-if="project.repository_state === 'failed'"
       variant="danger"
     >
-      Repository creation завершилось ошибкой{{
-        project.last_error_code ? `: ${project.last_error_code}` : ""
-      }}. Lifecycle reconciliation может повторить операцию.
+      {{
+        t("repository.failedSettings", {
+          code: project.last_error_code ? `: ${project.last_error_code}` : "",
+        })
+      }}
     </BaseAlert>
     <BaseAlert v-if="error" variant="danger">{{ error }}</BaseAlert>
-    <BaseAlert v-if="success" variant="success">{{ success }}</BaseAlert>
+    <BaseAlert v-if="successKey" variant="success">{{
+      t(successKey)
+    }}</BaseAlert>
     <form class="form-panel form-stack" @submit.prevent="save">
       <BaseInput
         id="project-settings-name"
         v-model="name"
-        label="Project name"
+        :label="t('settings.projectName')"
         required
       />
       <BaseInput
         id="project-settings-path"
         v-model="path"
-        label="Project path"
+        :label="t('settings.projectPath')"
         required
       />
       <div class="f-field">
-        <label class="f-label" for="project-settings-description"
-          >Project description</label
-        >
+        <label class="f-label" for="project-settings-description">
+          {{ t("settings.description") }}
+        </label>
         <textarea
           id="project-settings-description"
           v-model="description"
@@ -44,77 +47,77 @@
         />
       </div>
       <p class="form-help">
-        Project ID: {{ project.id }}. Rename сохраняет repository history и
-        physical path; старые URLs не перенаправляются.
+        {{ t("settings.renameHelp", { id: project.id }) }}
       </p>
       <BaseButton
         variant="confirm"
         :loading="saving"
         :disabled="project.repository_state === 'deleting'"
-        >Сохранить изменения</BaseButton
       >
+        {{ t("common.save") }}
+      </BaseButton>
     </form>
     <form
       v-if="isOwner"
       class="form-panel form-stack settings-section"
       @submit.prevent="saveVisibility"
     >
-      <h3>Visibility</h3>
+      <h3>{{ t("common.visibility") }}</h3>
       <div class="f-field">
-        <label class="f-label" for="project-settings-visibility"
-          >Project visibility</label
-        >
+        <label class="f-label" for="project-settings-visibility">
+          {{ t("settings.projectVisibility") }}
+        </label>
         <select
           id="project-settings-visibility"
           v-model="visibility"
           class="f-input"
         >
           <option v-if="allowedVisibility.includes('private')" value="private">
-            Private
+            {{ t("common.private") }}
           </option>
           <option
             v-if="allowedVisibility.includes('internal')"
             value="internal"
           >
-            Internal
+            {{ t("common.internal") }}
           </option>
           <option v-if="allowedVisibility.includes('public')" value="public">
-            Public
+            {{ t("common.public") }}
           </option>
         </select>
       </div>
       <p class="form-help">
-        Parent namespace: {{ project.namespace_visibility }}. Изменение сразу
-        применяется к API, UI и Git HTTP.
+        {{
+          t("settings.parentNamespace", {
+            visibility: t(`common.${project.namespace_visibility}`),
+          })
+        }}
       </p>
       <BaseButton
         variant="confirm"
         :loading="visibilitySaving"
         :disabled="project.repository_state === 'deleting'"
-        >Изменить visibility</BaseButton
       >
+        {{ t("settings.changeVisibility") }}
+      </BaseButton>
     </form>
     <section
       v-if="isOwner"
       class="danger-zone"
       aria-labelledby="delete-project-title"
     >
-      <h3 id="delete-project-title">Delete project</h3>
-      <p>
-        Project и repository будут удалены через lifecycle. Это действие нельзя
-        отменить.
-      </p>
+      <h3 id="delete-project-title">{{ t("settings.deleteTitle") }}</h3>
+      <p>{{ t("settings.deleteHelp") }}</p>
       <BaseButton
         variant="danger"
         type="button"
         :disabled="project.repository_state === 'deleting'"
         @click="openDelete"
-        >Удалить проект</BaseButton
       >
+        {{ t("settings.deleteProject") }}
+      </BaseButton>
     </section>
-    <BaseAlert v-else variant="info"
-      >Visibility и delete доступны только Owner.</BaseAlert
-    >
+    <BaseAlert v-else variant="info">{{ t("settings.ownerOnly") }}</BaseAlert>
     <dialog
       ref="deleteDialog"
       class="confirm-dialog"
@@ -122,13 +125,18 @@
       @cancel.prevent="closeDelete"
     >
       <h3 id="confirm-delete-title">
-        Удалить {{ project.path_with_namespace }}?
+        {{
+          t("settings.confirmDelete", { project: project.path_with_namespace })
+        }}
       </h3>
       <p>
-        Введите <strong>{{ project.path_with_namespace }}</strong> для
-        подтверждения.
+        {{
+          t("settings.confirmHelp", { project: project.path_with_namespace })
+        }}
       </p>
-      <label class="f-label" for="delete-confirmation">Full project path</label>
+      <label class="f-label" for="delete-confirmation">{{
+        t("settings.fullPath")
+      }}</label>
       <input
         id="delete-confirmation"
         ref="confirmationInput"
@@ -140,37 +148,39 @@
         deleteError
       }}</BaseAlert>
       <div class="form-actions dialog-actions">
-        <BaseButton type="button" :disabled="deleting" @click="closeDelete"
-          >Отмена</BaseButton
-        >
+        <BaseButton type="button" :disabled="deleting" @click="closeDelete">
+          {{ t("common.cancel") }}
+        </BaseButton>
         <BaseButton
           variant="danger"
           type="button"
           :loading="deleting"
           :disabled="confirmation !== project.path_with_namespace"
           @click="remove"
-          >Удалить навсегда</BaseButton
         >
+          {{ t("settings.deleteForever") }}
+        </BaseButton>
       </div>
     </dialog>
   </section>
-  <BaseAlert v-else variant="danger"
-    >У вас нет прав для просмотра project settings.</BaseAlert
-  >
+  <BaseAlert v-else variant="danger">{{ t("settings.forbidden") }}</BaseAlert>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
 import { api, APIError, jsonBody, type Project } from "../api";
 import BaseAlert from "./BaseAlert.vue";
 import BaseButton from "./BaseButton.vue";
 import BaseInput from "./BaseInput.vue";
 import { projectRoot } from "../repository";
 import { useProjectStore } from "../stores/project";
+import { errorMessage } from "../i18n/errors";
 
 const props = defineProps<{ project: Project }>();
 const emit = defineEmits<{ deleted: [] }>();
+const { t } = useI18n();
 const router = useRouter();
 const store = useProjectStore();
 const name = ref("");
@@ -181,7 +191,7 @@ const saving = ref(false);
 const visibilitySaving = ref(false);
 const deleting = ref(false);
 const error = ref("");
-const success = ref("");
+const successKey = ref("");
 const deleteError = ref("");
 const confirmation = ref("");
 const deleteDialog = ref<HTMLDialogElement | null>(null);
@@ -210,7 +220,7 @@ watch(
 async function save() {
   saving.value = true;
   error.value = "";
-  success.value = "";
+  successKey.value = "";
   const oldPath = props.project.path_with_namespace;
   try {
     const updated = await api<Project>(`/api/v4/projects/${props.project.id}`, {
@@ -222,15 +232,14 @@ async function save() {
       }),
     });
     store.replace(updated);
-    success.value = "Настройки сохранены";
+    successKey.value = "common.saved";
     if (oldPath !== updated.path_with_namespace) {
       await router.replace(
         `${projectRoot(updated.path_with_namespace)}/-/settings/general`,
       );
     }
   } catch (cause) {
-    error.value =
-      cause instanceof Error ? cause.message : "Не удалось сохранить проект";
+    error.value = errorMessage(cause, "errors.saveProject");
   } finally {
     saving.value = false;
   }
@@ -239,17 +248,16 @@ async function save() {
 async function saveVisibility() {
   visibilitySaving.value = true;
   error.value = "";
-  success.value = "";
+  successKey.value = "";
   try {
     const updated = await api<Project>(`/api/v4/projects/${props.project.id}`, {
       method: "PUT",
       ...jsonBody({ visibility: visibility.value }),
     });
     store.replace(updated);
-    success.value = "Visibility обновлена и уже применяется";
+    successKey.value = "settings.visibilityUpdated";
   } catch (cause) {
-    error.value =
-      cause instanceof Error ? cause.message : "Не удалось изменить visibility";
+    error.value = errorMessage(cause, "errors.changeVisibility");
   } finally {
     visibilitySaving.value = false;
   }
@@ -277,10 +285,9 @@ async function remove() {
     emit("deleted");
     await router.push({ name: "projects" });
   } catch (cause) {
-    deleteError.value =
-      cause instanceof Error
-        ? `${cause.message}. Проверьте lifecycle state после повторной загрузки.`
-        : "Delete ожидает recovery";
+    deleteError.value = t("settings.deleteError", {
+      message: errorMessage(cause, "errors.deletePending"),
+    });
     try {
       await store.load(props.project.path_with_namespace, true);
     } catch {
@@ -302,8 +309,7 @@ function scheduleRecovery() {
         store.clear();
         await router.push({ name: "projects" });
       } else {
-        error.value =
-          "Delete recovery временно недоступен; повторная проверка продолжится.";
+        error.value = t("settings.deleteRecovery");
         scheduleRecovery();
       }
     }

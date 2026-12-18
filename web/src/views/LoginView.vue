@@ -1,18 +1,19 @@
 <template>
   <section class="auth-page" aria-labelledby="login-title">
     <div class="auth-panel">
-      <h1 id="login-title">Вход в Forteria</h1>
-      <p class="auth-subtitle">Ваша разработка. Ваша инфраструктура.</p>
+      <LanguageSwitcher compact />
+      <h1 id="login-title">{{ t("auth.loginTitle") }}</h1>
+      <p class="auth-subtitle">{{ t("app.tagline") }}</p>
       <BaseAlert v-if="error" variant="danger">{{ error }}</BaseAlert>
       <form class="form-stack" @submit.prevent="submit">
         <BaseInput
           id="login"
           v-model="login"
-          label="Username или email"
+          :label="t('auth.loginOrEmail')"
           placeholder="username"
         />
         <div class="f-field">
-          <label class="f-label" for="password">Пароль</label>
+          <label class="f-label" for="password">{{ t("auth.password") }}</label>
           <input
             id="password"
             v-model="password"
@@ -22,10 +23,13 @@
             required
           />
         </div>
-        <BaseButton variant="confirm" :loading="loading">Войти</BaseButton>
+        <BaseButton variant="confirm" :loading="loading">
+          {{ t("auth.login") }}
+        </BaseButton>
       </form>
       <p class="auth-footer">
-        Нет аккаунта? <RouterLink to="/register">Зарегистрироваться</RouterLink>
+        {{ t("auth.noAccount") }}
+        <RouterLink to="/register">{{ t("auth.registerLink") }}</RouterLink>
       </p>
     </div>
   </section>
@@ -34,11 +38,15 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
 import BaseAlert from "../components/BaseAlert.vue";
 import BaseButton from "../components/BaseButton.vue";
 import BaseInput from "../components/BaseInput.vue";
+import LanguageSwitcher from "../components/LanguageSwitcher.vue";
 import { useAuthStore } from "../stores/auth";
+import { errorMessage } from "../i18n/errors";
 
+const { t } = useI18n();
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
@@ -67,7 +75,7 @@ async function submit() {
     );
     await router.push(next);
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Не удалось войти";
+    error.value = errorMessage(cause, "errors.login");
   } finally {
     loading.value = false;
   }

@@ -8,5 +8,9 @@
 </template>
 
 <script setup lang="ts">
-withDefaults(defineProps<{ label?: string }>(), { label: "Загрузка" });
+import { computed } from "vue";
+import { i18n } from "../i18n";
+
+const props = defineProps<{ label?: string }>();
+const label = computed(() => props.label ?? i18n.global.t("common.loading"));
 </script>

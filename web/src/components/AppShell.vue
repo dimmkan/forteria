@@ -1,8 +1,43 @@
 <template>
-  <a class="skip-link" href="#main-content">К содержимому</a>
+  <a class="skip-link" href="#main-content">{{ t("navigation.skip") }}</a>
   <div class="app-shell" :class="{ 'app-shell--context': hasContext }">
     <header class="app-header">
       <div class="app-header__left">
+        <div
+          ref="globalMenu"
+          class="global-menu"
+          @keydown="handleGlobalMenuKeydown"
+        >
+          <button
+            ref="globalMenuButton"
+            type="button"
+            class="icon-button global-menu__trigger"
+            :aria-label="t('navigation.openMenu')"
+            :aria-expanded="globalMenuOpen"
+            aria-controls="global-menu-navigation"
+            @click="toggleGlobalMenu"
+            @keydown.down.prevent="openGlobalMenu(true)"
+          >
+            <AppIcon name="menu" />
+          </button>
+          <nav
+            v-show="globalMenuOpen"
+            id="global-menu-navigation"
+            class="global-menu__popover"
+            :aria-label="t('navigation.main')"
+          >
+            <RouterLink to="/projects" @click="closeGlobalMenu(false)">
+              {{ t("common.projects") }}
+            </RouterLink>
+            <RouterLink
+              v-if="auth.user"
+              to="/groups"
+              @click="closeGlobalMenu(false)"
+            >
+              {{ t("common.groups") }}
+            </RouterLink>
+          </nav>
+        </div>
         <button
           v-if="hasContext"
           ref="menuButton"
@@ -10,10 +45,10 @@
           class="icon-button sidebar-toggle"
           :aria-label="
             isMobile
-              ? 'Открыть навигацию'
+              ? t('navigation.openContext')
               : collapsed
-                ? 'Развернуть навигацию'
-                : 'Свернуть навигацию'
+                ? t('navigation.expandContext')
+                : t('navigation.collapseContext')
           "
           :aria-expanded="isMobile ? mobileOpen : !collapsed"
           aria-controls="context-sidebar"
@@ -21,7 +56,7 @@
         >
           <AppIcon :name="isMobile ? 'menu' : 'collapse'" />
         </button>
-        <RouterLink class="brand" to="/" aria-label="Forteria — главная">
+        <RouterLink class="brand" to="/" :aria-label="t('navigation.home')">
           <img
             class="brand-lockup"
             src="/brand/forteria-horizontal.svg"
@@ -30,17 +65,13 @@
             height="28"
           />
         </RouterLink>
-        <nav class="top-navigation" aria-label="Основная навигация">
-          <RouterLink to="/projects">Проекты</RouterLink>
-          <RouterLink v-if="auth.user" to="/groups">Группы</RouterLink>
-        </nav>
       </div>
       <div class="app-header__right">
         <details v-if="auth.user" ref="userMenu" class="user-menu">
           <summary
             class="user-summary"
             role="button"
-            aria-label="Меню пользователя"
+            :aria-label="t('navigation.userMenu')"
           >
             <span class="avatar user-avatar" aria-hidden="true">{{
               userInitials
@@ -51,24 +82,27 @@
           <div
             class="user-menu__popover"
             role="region"
-            aria-label="Действия пользователя"
+            :aria-label="t('navigation.userActions')"
           >
             <strong>{{ auth.user.name }}</strong>
             <span class="username">@{{ auth.user.username }}</span>
             <span class="user-email">{{ auth.user.email }}</span>
+            <LanguageSwitcher />
             <BaseButton :loading="logoutLoading" type="button" @click="logout">
-              Выйти
+              {{ t("auth.logout") }}
             </BaseButton>
           </div>
         </details>
         <template v-else>
-          <RouterLink class="header-link" to="/login">Войти</RouterLink>
+          <RouterLink class="header-link" to="/login">{{
+            t("auth.login")
+          }}</RouterLink>
           <RouterLink
             v-if="auth.signupEnabled"
             class="header-link header-link--primary"
             to="/register"
           >
-            Регистрация
+            {{ t("auth.register") }}
           </RouterLink>
         </template>
       </div>
@@ -78,7 +112,7 @@
         v-if="hasContext && isMobile && mobileOpen"
         type="button"
         class="sidebar-overlay"
-        aria-label="Закрыть навигацию"
+        :aria-label="t('navigation.closeContext')"
         @click="closeSidebar()"
       />
       <aside
@@ -91,7 +125,7 @@
           'context-sidebar--open': mobileOpen,
         }"
         :inert="isMobile && !mobileOpen ? true : undefined"
-        aria-label="Контекстная навигация"
+        :aria-label="t('navigation.context')"
         @keydown="handleSidebarKeydown"
       >
         <div class="context-sidebar__header">
@@ -101,7 +135,7 @@
             v-if="isMobile"
             type="button"
             class="icon-button"
-            aria-label="Закрыть навигацию"
+            :aria-label="t('navigation.closeContext')"
             @click="closeSidebar()"
           >
             <AppIcon name="close" />
@@ -136,8 +170,10 @@ import {
   watch,
 } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
 import BaseButton from "./BaseButton.vue";
 import AppIcon from "./AppIcon.vue";
+import LanguageSwitcher from "./LanguageSwitcher.vue";
 import { useAuthStore } from "../stores/auth";
 import { useContextStore } from "../stores/context";
 import { groupRoot, groupSectionPath, resourceInitials } from "../group";
@@ -149,6 +185,7 @@ type NavigationItem = {
   icon: "overview" | "project" | "members" | "settings" | "commits";
 };
 
+const { t } = useI18n();
 const auth = useAuthStore();
 const context = useContextStore();
 const route = useRoute();
@@ -156,9 +193,12 @@ const router = useRouter();
 const logoutLoading = ref(false);
 const collapsed = ref(false);
 const mobileOpen = ref(false);
+const globalMenuOpen = ref(false);
 const isMobile = ref(false);
 const sidebar = ref<HTMLElement | null>(null);
 const menuButton = ref<HTMLButtonElement | null>(null);
+const globalMenu = ref<HTMLElement | null>(null);
+const globalMenuButton = ref<HTMLButtonElement | null>(null);
 const userMenu = ref<HTMLDetailsElement | null>(null);
 let media: MediaQueryList | null = null;
 
@@ -175,19 +215,19 @@ const navigation = computed<NavigationItem[]>(() => {
     const items: NavigationItem[] = [
       {
         to: groupRoot(context.group.full_path),
-        label: "Обзор группы",
+        label: t("navigation.overviewGroup"),
         icon: "overview",
       },
       {
         to: groupSectionPath(context.group.full_path, "members"),
-        label: "Участники",
+        label: t("common.members"),
         icon: "members",
       },
     ];
     if ((context.group.access_level ?? 0) >= 50) {
       items.push({
         to: groupSectionPath(context.group.full_path, "settings"),
-        label: "Настройки",
+        label: t("common.settings"),
         icon: "settings",
       });
     }
@@ -196,14 +236,14 @@ const navigation = computed<NavigationItem[]>(() => {
   if (context.project) {
     const root = projectRoot(context.project.path_with_namespace);
     const items: NavigationItem[] = [
-      { to: root, label: "Обзор проекта", icon: "overview" },
+      { to: root, label: t("navigation.overviewProject"), icon: "overview" },
       {
         to: repositoryPath(
           context.project.path_with_namespace,
           "tree",
           context.project.default_branch || "main",
         ),
-        label: "Репозиторий",
+        label: t("common.repository"),
         icon: "project",
       },
     ];
@@ -214,14 +254,14 @@ const navigation = computed<NavigationItem[]>(() => {
           "commits",
           context.project.default_branch || "main",
         ),
-        label: "Коммиты",
+        label: t("common.commits"),
         icon: "commits",
       });
     }
     if ((context.project.access_level ?? 0) >= 40) {
       items.push({
         to: `${root}/-/settings/general`,
-        label: "Настройки",
+        label: t("common.settings"),
         icon: "settings",
       });
     }
@@ -233,6 +273,54 @@ const navigation = computed<NavigationItem[]>(() => {
 function updateMobile() {
   isMobile.value = media?.matches ?? false;
   if (!isMobile.value) mobileOpen.value = false;
+}
+
+function toggleGlobalMenu() {
+  globalMenuOpen.value = !globalMenuOpen.value;
+}
+
+function openGlobalMenu(focusLink = false) {
+  globalMenuOpen.value = true;
+  if (focusLink) {
+    void nextTick(() =>
+      globalMenu.value?.querySelector<HTMLElement>("nav a")?.focus(),
+    );
+  }
+}
+
+function closeGlobalMenu(restoreFocus = true) {
+  if (!globalMenuOpen.value) return;
+  globalMenuOpen.value = false;
+  if (restoreFocus) void nextTick(() => globalMenuButton.value?.focus());
+}
+
+function handleGlobalMenuKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape" && globalMenuOpen.value) {
+    event.preventDefault();
+    event.stopPropagation();
+    closeGlobalMenu();
+    return;
+  }
+  if (!globalMenuOpen.value || !["ArrowDown", "ArrowUp"].includes(event.key))
+    return;
+  const links = Array.from(
+    globalMenu.value?.querySelectorAll<HTMLElement>("nav a") ?? [],
+  );
+  if (!links.length) return;
+  event.preventDefault();
+  const current = links.indexOf(document.activeElement as HTMLElement);
+  const offset = event.key === "ArrowDown" ? 1 : -1;
+  links[(current + offset + links.length) % links.length]?.focus();
+}
+
+function handleDocumentPointerdown(event: PointerEvent) {
+  if (
+    globalMenuOpen.value &&
+    event.target instanceof Node &&
+    !globalMenu.value?.contains(event.target)
+  ) {
+    closeGlobalMenu(false);
+  }
 }
 
 function toggleSidebar() {
@@ -291,12 +379,19 @@ async function logout() {
 
 watch(
   () => route.fullPath,
-  () => closeSidebar(false),
+  () => {
+    closeSidebar(false);
+    closeGlobalMenu(false);
+  },
 );
 onMounted(() => {
   media = window.matchMedia("(max-width: 767px)");
   updateMobile();
   media.addEventListener("change", updateMobile);
+  document.addEventListener("pointerdown", handleDocumentPointerdown);
 });
-onBeforeUnmount(() => media?.removeEventListener("change", updateMobile));
+onBeforeUnmount(() => {
+  media?.removeEventListener("change", updateMobile);
+  document.removeEventListener("pointerdown", handleDocumentPointerdown);
+});
 </script>

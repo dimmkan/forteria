@@ -1,4 +1,5 @@
 import type { Branch, Tag } from "./api";
+import { currentLocale } from "./i18n";
 
 export type ProjectAction =
   | "overview"
@@ -146,7 +147,7 @@ export function formatDate(value: string): string {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("ru", {
+  return new Intl.DateTimeFormat(currentLocale(), {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);

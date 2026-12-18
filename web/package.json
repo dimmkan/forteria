@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
+    "build:i18n": "node scripts/build-i18n.mjs",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "test:browser": "playwright test",
     "test:browser:stage3b": "playwright test --config playwright.stage3b.config.ts",
+    "test:browser:stage3c": "playwright test --config playwright.stage3c.config.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
@@ -17,6 +19,7 @@
   "dependencies": {
     "pinia": "3.0.4",
     "vue": "3.5.47",
+    "vue-i18n": "11.5.2",
     "vue-router": "4.6.4"
   },
   "devDependencies": {

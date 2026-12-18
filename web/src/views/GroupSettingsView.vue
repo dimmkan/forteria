@@ -1,38 +1,37 @@
 <template>
   <section v-if="group" aria-labelledby="settings-title">
     <GroupTabs :group="group" />
-    <h2 id="settings-title">Основные настройки</h2>
+    <h2 id="settings-title">{{ t("common.generalSettings") }}</h2>
     <BaseAlert v-if="error" variant="danger">{{ error }}</BaseAlert>
     <BaseAlert v-if="success" variant="success">{{ success }}</BaseAlert>
     <form class="form-panel form-stack" @submit.prevent="save">
-      <BaseInput id="settings-name" v-model="name" label="Название" />
-      <BaseInput id="settings-path" v-model="path" label="Path" />
+      <BaseInput id="settings-name" v-model="name" :label="t('common.name')" />
+      <BaseInput id="settings-path" v-model="path" :label="t('common.path')" />
       <div class="f-field">
-        <label class="f-label" for="settings-visibility">Видимость</label>
+        <label class="f-label" for="settings-visibility">{{
+          t("common.visibility")
+        }}</label>
         <select id="settings-visibility" v-model="visibility" class="f-input">
-          <option value="private">Приватная</option>
-          <option value="internal">Внутренняя</option>
-          <option value="public">Общедоступная</option>
+          <option value="private">{{ t("common.private") }}</option>
+          <option value="internal">{{ t("common.internal") }}</option>
+          <option value="public">{{ t("common.public") }}</option>
         </select>
       </div>
-      <p class="form-help">
-        Переименование атомарно обновляет полные пути потомков. Физические пути
-        репозиториев не меняются; старые URL не перенаправляются.
-      </p>
-      <BaseButton variant="confirm" :loading="saving">
-        Сохранить изменения
-      </BaseButton>
+      <p class="form-help">{{ t("groups.renameHelp") }}</p>
+      <BaseButton variant="confirm" :loading="saving">{{
+        t("common.save")
+      }}</BaseButton>
     </form>
     <section class="danger-zone" aria-labelledby="delete-group-title">
-      <h2 id="delete-group-title">Удаление группы</h2>
-      <p>Можно удалить только группу без подгрупп и проектов.</p>
+      <h2 id="delete-group-title">{{ t("groups.deleteTitle") }}</h2>
+      <p>{{ t("groups.deleteHelp") }}</p>
       <BaseButton
         type="button"
         variant="danger"
         :loading="deleting"
         @click="remove"
       >
-        Удалить группу
+        {{ t("groups.delete") }}
       </BaseButton>
     </section>
   </section>
@@ -43,6 +42,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
 import BaseAlert from "../components/BaseAlert.vue";
 import BaseButton from "../components/BaseButton.vue";
 import BaseInput from "../components/BaseInput.vue";
@@ -51,7 +51,9 @@ import GroupTabs from "../components/GroupTabs.vue";
 import { api, jsonBody, type Group } from "../api";
 import { groupAPIPath, groupSectionPath } from "../group";
 import { useContextStore } from "../stores/context";
+import { errorMessage } from "../i18n/errors";
 
+const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const context = useContextStore();
@@ -88,8 +90,7 @@ async function load() {
   } catch (cause) {
     if (currentRequest !== requestID) return;
     group.value = null;
-    error.value =
-      cause instanceof Error ? cause.message : "Не удалось загрузить настройки";
+    error.value = errorMessage(cause, "errors.loadSettings");
   } finally {
     if (currentRequest === requestID) loading.value = false;
   }
@@ -114,10 +115,9 @@ async function save() {
     if (identifier.value !== updated.full_path)
       await router.replace(destination);
     else await load();
-    success.value = "Настройки сохранены";
+    success.value = t("common.saved");
   } catch (cause) {
-    error.value =
-      cause instanceof Error ? cause.message : "Не удалось сохранить";
+    error.value = errorMessage(cause, "errors.save");
   } finally {
     saving.value = false;
   }
@@ -126,7 +126,7 @@ async function save() {
 async function remove() {
   if (
     !group.value ||
-    !window.confirm(`Удалить пустую группу ${group.value.full_path}?`)
+    !window.confirm(t("groups.deleteConfirm", { group: group.value.full_path }))
   )
     return;
   const groupID = group.value.id;
@@ -136,7 +136,7 @@ async function remove() {
     await api<void>(groupAPIPath(groupID), { method: "DELETE" });
     await router.push("/groups");
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Не удалось удалить";
+    error.value = errorMessage(cause, "errors.delete");
   } finally {
     deleting.value = false;
   }
