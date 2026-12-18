@@ -85,14 +85,30 @@ async function openGlobalMenu(page: Page, expected = locale) {
   return trigger;
 }
 
-async function selectLocale(page: Page, selected: "ru" | "en") {
+async function selectLocale(
+  page: Page,
+  selected: "ru" | "en",
+  keyboard = false,
+) {
   const label = trFor(
     selected,
     selected === "ru" ? "language.russian" : "language.english",
   );
   const current = selected === "ru" ? "en" : "ru";
-  const name = trFor(current, "language.switchTo", { language: label });
-  await page.getByRole("radio", { name, exact: true }).click();
+  const currentLabel = trFor(
+    current,
+    current === "ru" ? "language.russian" : "language.english",
+  );
+  const currentName = trFor(current, "language.switchTo", {
+    language: currentLabel,
+  });
+  if (keyboard) {
+    await page.getByRole("radio", { name: currentName, exact: true }).focus();
+    await page.keyboard.press(selected === "en" ? "ArrowRight" : "ArrowLeft");
+  } else {
+    const name = trFor(current, "language.switchTo", { language: label });
+    await page.getByRole("radio", { name, exact: true }).click();
+  }
   await expect(page.locator("html")).toHaveAttribute("lang", selected);
 }
 
@@ -182,7 +198,7 @@ test("global Menu, keyboard model, user language control and persistence", async
   await expect(page.locator("#context-sidebar")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.locator(".user-summary").click();
-  await selectLocale(page, otherLocale);
+  await selectLocale(page, otherLocale, true);
   await expect(
     page.getByRole("heading", {
       name: trFor(otherLocale, "repository.commitsFor", { ref: "main" }),
