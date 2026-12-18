@@ -200,8 +200,8 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
   await screenshot(page, "project-create-namespace-1440");
   await page
     .getByLabel(tr("projects.name"))
-    .fill("Created root repository ${locale}");
-  await page.getByLabel(tr("projects.path")).fill("created-root-${locale}");
+    .fill(`Created root repository ${locale}`);
+  await page.getByLabel(tr("projects.path")).fill(`created-root-${locale}`);
   await page
     .getByRole("button", { name: tr("common.createProject"), exact: true })
     .click();
@@ -211,7 +211,7 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
     ),
   ).toBeVisible();
   await page.getByRole("link", { name: tr("projects.backToGroup") }).click();
-  await expect(row(page, "Created root repository ${locale}")).toBeVisible();
+  await expect(row(page, `Created root repository ${locale}`)).toBeVisible();
 
   await page.goto(`/groups/${fixture.agents_path}`);
   await page.getByTestId("new-subgroup-button").click();
@@ -220,21 +220,21 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
   );
   await page
     .getByLabel(tr("common.name"), { exact: true })
-    .fill("Created subgroup ${locale}");
+    .fill(`Created subgroup ${locale}`);
   await page
     .getByLabel("Path", { exact: true })
-    .fill("created-subgroup-${locale}");
+    .fill(`created-subgroup-${locale}`);
   await page
     .getByRole("button", { name: tr("common.createGroup"), exact: true })
     .click();
   await expect(
     page.getByRole("heading", {
-      name: "Created subgroup ${locale}",
+      name: `Created subgroup ${locale}`,
       exact: true,
     }),
   ).toBeVisible();
   await page.goto(`/groups/${fixture.agents_path}`);
-  await expect(row(page, "Created subgroup ${locale}")).toBeVisible();
+  await expect(row(page, `Created subgroup ${locale}`)).toBeVisible();
   await screenshot(page, "nested-group-1440");
 
   await page.getByTestId("new-project-button").click();
@@ -243,8 +243,8 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
   );
   await page
     .getByLabel(tr("projects.name"))
-    .fill("Created agents repository ${locale}");
-  await page.getByLabel(tr("projects.path")).fill("created-agents-${locale}");
+    .fill(`Created agents repository ${locale}`);
+  await page.getByLabel(tr("projects.path")).fill(`created-agents-${locale}`);
   await page
     .getByRole("button", { name: tr("common.createProject"), exact: true })
     .click();
@@ -254,7 +254,7 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
     ),
   ).toBeVisible();
   await page.getByRole("link", { name: tr("projects.backToGroup") }).click();
-  await expect(row(page, "Created agents repository ${locale}")).toBeVisible();
+  await expect(row(page, `Created agents repository ${locale}`)).toBeVisible();
 
   await page.goto(`/groups/${fixture.root_path}`);
   await page.route("**/api/v4/groups/*/children?**", async (route) => {
@@ -305,7 +305,7 @@ test("owner creates resources and uses a cached multi-level tree, search and pag
     .click();
   await expect(page).toHaveURL(/\/projects$/);
   await page.goto(`/groups/${fixture.root_path}`);
-  await expect(row(page, "Created root repository ${locale}")).toHaveCount(0);
+  await expect(row(page, `Created root repository ${locale}`)).toHaveCount(0);
   await expectNoOverflow(page);
   expect(errors).toEqual([]);
   expect(failed).toEqual([]);
@@ -587,10 +587,10 @@ test("partial namespace chains stay safe and New project crumbs follow selection
   await screenshot(page, "project-create-nested-partial-1440");
   await page
     .getByLabel(tr("projects.name"))
-    .fill("Partial nested repository ${locale}");
+    .fill(`Partial nested repository ${locale}`);
   await page
     .getByLabel(tr("projects.path"))
-    .fill("partial-nested-repository-${locale}");
+    .fill(`partial-nested-repository-${locale}`);
   await page
     .getByRole("button", { name: tr("common.createProject"), exact: true })
     .click();
